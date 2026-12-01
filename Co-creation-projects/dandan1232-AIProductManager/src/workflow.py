@@ -6,6 +6,7 @@ import json
 import sqlite3
 import threading
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,6 +73,37 @@ def with_archived_report(state: dict) -> dict:
                     "acceptance_suite": copy.deepcopy(state.get("acceptance_suite"))}
         updated["report_history"] = [snapshot, *state.get("report_history", [])]
     return updated
+
+
+def _requirement_key(item: dict) -> tuple[str, str]:
+    return item["name"], item["description"]
+
+
+def review_import_preview(state: dict) -> dict:
+    history = state.get("report_history")
+    if not state.get("report") or not state.get("prd") or not history:
+        raise AppError("需要当前 PRD 和上一版归档，才能复用评审。", 409)
+
+    source = history[0]
+    previous = source.get("first_release") or []
+    current = state["prd"]["requirements"]
+    reviews = state.get("prd_reviews") or {}
+    previous_counts = Counter(map(_requirement_key, previous))
+    current_counts = Counter(map(_requirement_key, current))
+    previous_conditions = {_requirement_key(item): item["acceptance"] for item in previous
+                           if previous_counts[_requirement_key(item)] == 1}
+    candidates = []
+    for index, item in enumerate(current):
+        key = _requirement_key(item)
+        if str(index) in reviews or current_counts[key] != 1 or key not in previous_conditions:
+            continue
+        candidates.append({"index": index, "id": f"F{index + 1:02d}", "name": item["name"],
+                           "description": item["description"], "previous_acceptance": previous_conditions[key],
+                           "current_acceptance": item["acceptance"]})
+
+    suite = state.get("acceptance_suite") or {}
+    return {"report_id": state.get("report_id"), "source_version_id": source["id"],
+            "acceptance_suite_id": suite.get("id"), "candidates": candidates}
 
 
 class Store:
@@ -333,6 +365,27 @@ class Workflow:
         reviews[str(index)] = {"decision": decision, "acceptance": acceptance}
         state["report"] = render_report(state)
         self.store.save(state)
+
+    def import_reviews(self, state: dict, indices, report_id, source_version_id, acceptance_suite_id) -> None:
+        if (not isinstance(indices, list) or not indices
+                or any(type(index) is not int or index < 0 for index in indices)
+                or len(indices) != len(set(indices))):
+            raise AppError("请选择至少一个有效且不重复的功能条目。")
+
+        preview = review_import_preview(state)
+        candidates = {item["index"]: item for item in preview["candidates"]}
+        if (report_id != preview["report_id"] or source_version_id != preview["source_version_id"]
+                or acceptance_suite_id != preview["acceptance_suite_id"]
+                or any(index not in candidates for index in indices)):
+            raise AppError("文档、评审或验收用例已更新，请重新查看可复用的评审。", 409)
+
+        reviews = dict(state.get("prd_reviews") or {})
+        for index in indices:
+            reviews[str(index)] = {"decision": "first_release", "acceptance": candidates[index]["previous_acceptance"]}
+        updated = {**state, "prd_reviews": reviews, "acceptance_suite": None}
+        updated["report"] = render_report(updated)
+        self.store.save(updated)
+        state.update(updated)
 
     def generate_acceptance(self, state: dict) -> None:
         requirements = first_release_requirements(state)

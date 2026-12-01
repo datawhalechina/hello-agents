@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from src.config import AppError, Settings
 from src.services import parse_object, TavilySearch
-from src.workflow import MAX_ROUNDS, Store, Workflow, first_release_requirements
+from src.workflow import MAX_ROUNDS, Store, Workflow, first_release_requirements, review_import_preview
 from tests.support import BRIEF, ModelDouble, SearchDouble
 
 
@@ -23,6 +23,21 @@ class WorkflowTests(unittest.TestCase):
     def confirmed(self):
         self.flow.confirm(self.state, copy.deepcopy(BRIEF))
         return self.state
+
+    def generate_requirements(self, *features):
+        original = self.model.run
+
+        def write_requirements(role, context):
+            result = original(role, context)
+            if role == "writer":
+                result["requirements"] = [
+                    {"name": name, "description": description, "acceptance": "模型建议的验收条件"}
+                    for name, description in features
+                ]
+            return result
+
+        with patch.object(self.model, "run", side_effect=write_requirements):
+            self.flow.generate(self.state, False)
 
     def test_interview_passes_history_and_saves_updated_brief(self):
         self.flow.interview(self.state)
@@ -178,6 +193,125 @@ class WorkflowTests(unittest.TestCase):
         self.flow.confirm(restored, {**BRIEF, "title": "新名字"})
         self.flow.generate(restored, False)
         self.assertEqual(restored["report_history"], [snapshot])
+
+    def test_review_import_preview_requires_both_reports_and_allows_empty_candidates(self):
+        with self.assertRaises(AppError) as no_reports:
+            review_import_preview(self.state)
+        self.assertEqual(no_reports.exception.status, 409)
+
+        self.confirmed()
+        self.flow.generate(self.state, False)
+        with self.assertRaises(AppError) as no_history:
+            review_import_preview(self.state)
+        self.assertEqual(no_history.exception.status, 409)
+
+        self.flow.generate(self.state, False)
+        self.assertEqual(review_import_preview(self.state)["candidates"], [])
+
+    def test_review_import_preview_matches_unique_exact_pairs_from_latest_archive(self):
+        self.confirmed()
+        self.generate_requirements(("更早的功能", "说明未变"))
+        self.flow.review_requirement(self.state, 0, "first_release", "更早的验收条件", self.state["report_id"])
+        self.generate_requirements(
+            ("名称与说明都一致", "说明未变"), ("名称不变", "旧说明"),
+            ("旧版重复", "同一说明"), ("旧版重复", "同一说明"),
+            ("新版重复", "同一说明"), ("待确认功能", "说明未变"), ("以后做的功能", "说明未变"),
+        )
+        source = self.state["report_id"]
+        for index in range(6):
+            self.flow.review_requirement(self.state, index, "first_release", f"旧验收条件 {index}", source)
+        self.flow.review_requirement(self.state, 6, "later", "延期验收条件", source)
+
+        self.generate_requirements(
+            ("更早的功能", "说明未变"), ("新版重复", "同一说明"),
+            ("名称与说明都一致", "说明未变"), ("名称不变", "新说明"),
+            ("旧版重复", "同一说明"), ("新版重复", "同一说明"),
+            ("待确认功能", "说明未变"), ("以后做的功能", "说明未变"),
+        )
+        current = self.state["report_id"]
+        self.flow.review_requirement(self.state, 1, "pending", "仍需验证", current)
+        self.flow.review_requirement(self.state, 6, "pending", "人工写过的待确认条件", current)
+
+        self.assertEqual(review_import_preview(self.state), {
+            "report_id": current, "source_version_id": source, "acceptance_suite_id": None,
+            "candidates": [{"index": 2, "id": "F03", "name": "名称与说明都一致", "description": "说明未变",
+                            "previous_acceptance": "旧验收条件 0", "current_acceptance": "模型建议的验收条件"}],
+        })
+
+    def test_import_selected_reviews_preserves_archive_and_clears_current_suite_in_one_save(self):
+        self.confirmed()
+        self.generate_requirements(("功能一", "说明一"), ("功能二", "说明二"))
+        self.state.pop("report_id")
+        self.state.pop("report_generated_at")
+        self.flow.review_requirement(self.state, 0, "first_release", "旧条件一", None)
+        self.flow.review_requirement(self.state, 1, "first_release", "旧条件二", None)
+        self.flow.generate_acceptance(self.state)
+        old_suite = self.state["acceptance_suite"]
+        self.flow.mark_acceptance(self.state, old_suite["id"], "F01", "passed")
+
+        self.generate_requirements(("功能二", "说明二"), ("功能一", "说明一"), ("新增功能", "说明三"))
+        self.state.pop("report_id")
+        self.state.pop("report_generated_at")
+        self.flow.review_requirement(self.state, 2, "first_release", "当前人工条件", None)
+        self.flow.generate_acceptance(self.state)
+        current_suite = self.state["acceptance_suite"]
+        previous_history = copy.deepcopy(self.state["report_history"])
+        preview = review_import_preview(self.state)
+        self.assertEqual([item["index"] for item in preview["candidates"]], [0, 1])
+        self.assertIsNone(preview["report_id"])
+        self.assertEqual(preview["source_version_id"], previous_history[0]["id"])
+        self.assertEqual(preview["acceptance_suite_id"], current_suite["id"])
+
+        with patch.object(self.store, "save", wraps=self.store.save) as save:
+            self.flow.import_reviews(self.state, [1], None, preview["source_version_id"], current_suite["id"])
+        save.assert_called_once()
+        saved = self.store.get(self.state["id"])
+        self.assertEqual(saved["prd_reviews"], {"1": {"decision": "first_release", "acceptance": "旧条件一"},
+                                                "2": {"decision": "first_release", "acceptance": "当前人工条件"}})
+        self.assertIsNone(saved["acceptance_suite"])
+        self.assertEqual(saved["report_history"], previous_history)
+        self.assertEqual(saved["report_history"][0]["acceptance_suite"], old_suite)
+        self.assertIn("生成时间：未记录", saved["report"])
+        self.assertIn("验收条件（用户评审）：旧条件一", saved["report"])
+        self.assertNotIn("旧条件二", saved["report"])
+
+    def test_import_reviews_rejects_invalid_or_stale_requests_without_partial_changes(self):
+        self.confirmed()
+        features = (("功能一", "说明一"), ("功能二", "说明二"), ("功能三", "说明三"))
+        self.generate_requirements(*features)
+        old = self.state["report_id"]
+        self.flow.review_requirement(self.state, 0, "first_release", "旧条件一", old)
+        self.flow.review_requirement(self.state, 1, "first_release", "旧条件二", old)
+        self.generate_requirements(*features)
+        preview = review_import_preview(self.state)
+        current = preview["report_id"]
+        source = preview["source_version_id"]
+        prior = self.store.get(self.state["id"])
+
+        for indices in (None, "0", [], [True], [-1], [0.0], [[0]], [0, 0]):
+            with self.subTest(indices=indices), self.assertRaises(AppError) as invalid:
+                self.flow.import_reviews(self.state, indices, current, source, None)
+            self.assertEqual(invalid.exception.status, 400)
+        for args in (([0], old, source, None), ([0], current, "old-version", None), ([0, 99], current, source, None)):
+            with self.subTest(args=args), self.assertRaises(AppError) as stale:
+                self.flow.import_reviews(self.state, *args)
+            self.assertEqual(stale.exception.status, 409)
+        self.assertEqual(self.store.get(self.state["id"]), prior)
+
+        self.flow.review_requirement(self.state, 2, "first_release", "新增条件", current)
+        self.flow.generate_acceptance(self.state)
+        after_suite = self.store.get(self.state["id"])
+        with self.assertRaises(AppError) as stale:
+            self.flow.import_reviews(self.state, [0], current, source, None)
+        self.assertEqual(stale.exception.status, 409)
+        self.assertEqual(self.store.get(self.state["id"]), after_suite)
+
+        self.flow.review_requirement(self.state, 0, "pending", "人工待确认", current)
+        after_review = self.store.get(self.state["id"])
+        with self.assertRaises(AppError) as stale:
+            self.flow.import_reviews(self.state, [1, 0], current, source, after_suite["acceptance_suite"]["id"])
+        self.assertEqual(stale.exception.status, 409)
+        self.assertEqual(self.store.get(self.state["id"]), after_review)
 
     def test_regeneration_failures_keep_saved_report_until_retry_succeeds(self):
         self.confirmed()
