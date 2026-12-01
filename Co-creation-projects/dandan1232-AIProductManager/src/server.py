@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 from .config import AppError, ROOT, Settings
 from .report_compare import compare_reports
 from .services import HelloAgentsBackend, TavilySearch
-from .workflow import ACCEPTANCE_STATUSES, Store, Workflow, first_release_requirements, string
+from .workflow import ACCEPTANCE_STATUSES, Store, Workflow, first_release_requirements, review_import_preview, string
 
 
 REPORT_EXPORTS = ("export", "release-checklist", "acceptance-export")
@@ -138,6 +138,11 @@ class Application:
             elif action == "review":
                 workflow.review_requirement(state, body.get("index"), body.get("decision"),
                                             body.get("acceptance"), body.get("report_id"))
+            elif action == "review-import":
+                if not all(key in body for key in ("report_id", "source_version_id", "acceptance_suite_id")):
+                    raise AppError("请先读取可带入的评审，再提交选择。")
+                workflow.import_reviews(state, body.get("indices"), body["report_id"],
+                                        body["source_version_id"], body["acceptance_suite_id"])
             elif action == "generate-acceptance":
                 if not state["report"] or not first_release_requirements(state):
                     raise AppError("请先生成 PRD，然后在功能评审中将至少一项标为「首版做」。", 409)
@@ -252,6 +257,8 @@ def make_server(app: Application, port: int = 8765) -> ThreadingHTTPServer:
                         self.get_report_history(state, parts[4:])
                     elif len(parts) == 4 and parts[3] == "compare-previous":
                         self.compare_previous(state)
+                    elif len(parts) == 4 and parts[3] == "review-import":
+                        self.respond(200, review_import_preview(state))
                     elif len(parts) == 4 and parts[3] in REPORT_EXPORTS:
                         if not state["report"] or state["busy"]:
                             raise AppError("请等待文档生成完成后再导出。", 409)

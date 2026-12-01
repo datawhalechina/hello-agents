@@ -441,6 +441,81 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(len(self.model.calls), model_calls)
         self.assertEqual(self.request(compare_path, {})[0], 404)
 
+    def test_review_import_previews_and_applies_only_selected_unreviewed_requirements(self):
+        original = self.model.run
+
+        def writer_with_two_requirements(role, context):
+            result = original(role, context)
+            if role == "writer":
+                result["requirements"].append({
+                    "name": "查看任务", "description": "打开列表查看已保存的任务", "acceptance": "列表展示任务名称",
+                })
+            return result
+
+        self.model.run = writer_with_two_requirements
+        state = self.create()
+        path = "/api/projects/" + state["id"]
+        import_path = path + "/review-import"
+        self.assertEqual(self.request(import_path)[0], 409)
+        self.assertEqual(self.request(path + "/confirm", {"brief": BRIEF})[0], 200)
+        self.assertEqual(self.request(path + "/generate", {"online": False})[0], 200)
+        previous = self.wait(state["id"])
+        self.assertEqual(self.request(import_path)[0], 409)
+
+        conditions = ["刷新仍能看到刚保存的任务", "列表只显示已保存的任务"]
+        for index, acceptance in enumerate(conditions):
+            self.assertEqual(self.request(path + "/review", {
+                "report_id": previous["report_id"], "index": index, "decision": "first_release", "acceptance": acceptance,
+            })[0], 200)
+        self.assertEqual(self.request(path + "/generate-acceptance", {})[0], 200)
+        suite = self.wait(state["id"])["acceptance_suite"]
+        self.assertEqual(self.request(path + "/mark-acceptance", {
+            "suite_id": suite["id"], "requirement_id": "F01", "status": "passed",
+        })[0], 200)
+        self.assertEqual(self.request(path + "/generate", {"online": False})[0], 200)
+        current = self.wait(state["id"])
+        snapshot = self.app.store.get(state["id"])
+        model_calls = len(self.model.calls)
+
+        status, preview, _ = self.request(import_path)
+        self.assertEqual(status, 200)
+        self.assertEqual(preview["report_id"], current["report_id"])
+        self.assertEqual(preview["source_version_id"], previous["report_id"])
+        self.assertIsNone(preview["acceptance_suite_id"])
+        self.assertEqual([row["previous_acceptance"] for row in preview["candidates"]], conditions)
+        self.assertEqual(self.app.store.get(state["id"]), snapshot)
+        payload = {key: preview[key] for key in ("report_id", "source_version_id", "acceptance_suite_id")}
+        self.assertEqual(self.request(import_path, {"indices": [1]})[0], 400)
+        self.assertEqual(self.request(import_path, {**payload, "indices": [1], "source_version_id": "stale"})[0], 409)
+        self.assertEqual(self.app.store.get(state["id"]), snapshot)
+
+        status, saved, _ = self.request(import_path, {**payload, "indices": [1]})
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["prd_reviews"], {"1": {"decision": "first_release", "acceptance": conditions[1]}})
+        self.assertIn(conditions[1], saved["report"])
+        self.assertIsNone(saved["acceptance_suite"])
+        status, checklist, _ = self.request(path + "/release-checklist")
+        self.assertEqual(status, 200)
+        self.assertIn(conditions[1], checklist.decode())
+        self.assertNotIn(conditions[0], checklist.decode())
+        self.assertEqual(self.app.store.get(state["id"])["report_history"], snapshot["report_history"])
+        self.assertEqual(self.request(import_path, {**payload, "indices": [0, 1]})[0], 409)
+        self.assertEqual(self.request(path)[1], saved)
+        self.assertEqual([row["index"] for row in self.request(import_path)[1]["candidates"]], [0])
+        self.assertEqual(len(self.model.calls), model_calls)
+
+        self.assertEqual(self.request(path + "/generate-acceptance", {})[0], 200)
+        current_suite = self.wait(state["id"])["acceptance_suite"]
+        self.assertEqual(self.request(import_path, {**payload, "indices": [0]})[0], 409)
+        self.assertEqual(self.request(path)[1]["acceptance_suite"], current_suite)
+        self.assertEqual(self.request(import_path)[1]["acceptance_suite_id"], current_suite["id"])
+        status, saved, _ = self.request(import_path, {**payload, "indices": [0], "acceptance_suite_id": current_suite["id"]})
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["prd_reviews"]["0"]["acceptance"], conditions[0])
+        self.assertEqual(saved["prd_reviews"]["1"]["acceptance"], conditions[1])
+        self.assertIsNone(saved["acceptance_suite"])
+        self.assertEqual(self.app.store.get(state["id"])["report_history"], snapshot["report_history"])
+
     def test_cross_origin_mutation_rejected(self):
         status, _, _ = self.request("/api/projects", {"idea": "跨站提交测试"}, {"Origin": "https://example.com"})
         self.assertEqual(status, 403)
