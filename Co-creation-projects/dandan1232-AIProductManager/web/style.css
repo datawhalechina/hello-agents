@@ -53,6 +53,13 @@
 #review-error{margin:12px 0 0}
 #review-save{margin-top:16px;width:100%}
 #acceptance-progress{float:right}
+#history-count{float:right}
+#history-picker{display:grid;gap:6px;padding:8px 0 12px;font-size:.875rem}
+#history-version{min-height:44px;width:100%;max-width:100%;padding:7px 10px;border:1px solid #dbe1eb;border-radius:6px;background:var(--p-bg);color:var(--p-ink)}
+#history-status:not(:empty){padding:4px 0 12px}
+#history-content{padding-bottom:12px}
+.history-exports{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 16px}
+.history-exports a{text-decoration:none}
 .acceptance-tools{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 0}
 .acceptance-tools .meta{flex:1 1 14rem}
 #acceptance-error{margin:0 0 12px}

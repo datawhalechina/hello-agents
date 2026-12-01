@@ -19,6 +19,9 @@ const editedFields = new Set();
 let questionsEdited = false;
 let requestBusy = false;
 let reviewTarget = null;
+let historyProjectId = null;
+let historyCount = 0;
+let historyRequest = null;
 const welcome = $("conversation").firstElementChild.cloneNode(true);
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const activeMotions = new Set();
@@ -271,6 +274,7 @@ function renderResearch() {
 }
 
 function renderReport() {
+  renderHistory();
   const requirements = project?.report ? project.prd?.requirements ?? [] : [];
   const reviews = project?.prd_reviews ?? {};
   const firstRelease = requirements.filter((_, index) => reviews[index]?.decision === "first_release").length;
@@ -285,9 +289,15 @@ function renderReport() {
     return;
   }
   if (project.conflicts.length) container.append(node("p", "一致性检查发现问题：请先检查报告中的冲突，修改需求或重新生成。", "notice error"));
+  const article = reportBody(project.report);
+  container.append(article);
+  revealContent(article.children);
+}
+
+function reportBody(report) {
   const article = node("article", "", "report-body");
   // Deliberately render a small safe Markdown subset. Never inject model text as HTML.
-  for (const line of project.report.split("\n")) {
+  for (const line of report.split("\n")) {
     if (!line.trim()) continue;
     if (line.startsWith("### ")) article.append(node("h4", line.slice(4)));
     else if (line.startsWith("## ")) article.append(node("h3", line.slice(3)));
@@ -296,8 +306,141 @@ function renderReport() {
     else if (line.startsWith("- ")) article.append(node("p", "• " + line.slice(2), "report-list"));
     else article.append(node("p", line.replace(/^\*\*(.*)\*\*$/, "$1")));
   }
-  container.append(article);
-  revealContent(article.children);
+  return article;
+}
+
+function cancelHistoryRequest() {
+  historyRequest?.abort();
+  historyRequest = null;
+}
+
+function renderHistory() {
+  const id = project?.id ?? null;
+  if (historyProjectId !== id) {
+    $("report-history").open = false;
+    $("history-picker").hidden = true;
+    $("history-version").replaceChildren();
+    $("history-content").replaceChildren();
+    $("history-content").hidden = true;
+    $("history-status").textContent = "";
+    $("history-error").hidden = true;
+    cancelHistoryRequest();
+  }
+  const count = project?.history_count ?? 0;
+  if (historyCount !== count && $("report-history").open) loadHistory();
+  historyProjectId = id;
+  historyCount = count;
+  const label = count ? `${count} 个版本` : "";
+  if ($("history-count").textContent !== label) $("history-count").textContent = label;
+}
+
+async function readHistory(path, showResult) {
+  cancelHistoryRequest();
+  const projectId = project.id;
+  const controller = new AbortController();
+  historyRequest = controller;
+  const isCurrent = () => historyRequest === controller && project?.id === projectId && $("report-history").open;
+  try {
+    const result = await api(path, undefined, controller.signal);
+    if (isCurrent()) showResult(result);
+  } catch (error) {
+    if (isCurrent()) {
+      $("history-status").textContent = "";
+      showError(error, "history-error");
+    }
+  } finally {
+    if (historyRequest === controller) historyRequest = null;
+  }
+}
+
+function historyPath(versionId) {
+  const path = `/api/projects/${encodeURIComponent(project.id)}/history`;
+  return versionId ? `${path}/${encodeURIComponent(versionId)}` : path;
+}
+
+function historyDate(value) {
+  return new Date(value).toLocaleString("zh-CN");
+}
+
+function showEmptyHistory() {
+  $("history-status").textContent = "还没有历史版本。重新生成或修改已确认需求时，现有报告会存入这里。";
+}
+
+function loadHistory() {
+  const select = $("history-version");
+  const previous = select.value;
+  $("history-picker").hidden = true;
+  $("history-content").hidden = true;
+  $("history-error").hidden = true;
+  if (!project?.history_count) {
+    cancelHistoryRequest();
+    showEmptyHistory();
+    return;
+  }
+  $("history-status").textContent = "正在读取历史版本…";
+  return readHistory(historyPath(), (versions) => {
+    if (!versions.length) {
+      select.replaceChildren();
+      showEmptyHistory();
+      return;
+    }
+    select.replaceChildren(...versions.map((version) => {
+      const date = version.generated_at ? `生成于 ${historyDate(version.generated_at)}` : `归档于 ${historyDate(version.archived_at)}`;
+      return new Option(`${date} · ${version.title}`, version.id);
+    }));
+    select.value = versions.some((version) => version.id === previous) ? previous : versions[0].id;
+    $("history-picker").hidden = false;
+    loadHistoryVersion();
+  });
+}
+
+function loadHistoryVersion() {
+  const path = historyPath($("history-version").value);
+  $("history-content").replaceChildren();
+  $("history-content").hidden = true;
+  $("history-error").hidden = true;
+  $("history-status").textContent = "正在读取所选版本…";
+  return readHistory(path, (version) => renderHistoryVersion(path, version));
+}
+
+function renderHistoryVersion(path, version) {
+  const content = $("history-content");
+  const exports = node("div", "", "history-exports");
+  const downloads = [["export", "下载旧版 PRD"]];
+  if (version.first_release.length) downloads.push(["release-checklist", "下载首版开发清单"]);
+  if (version.acceptance_cases.length) downloads.push(["acceptance-export", "下载验收文档"]);
+  for (const [suffix, label] of downloads) {
+    const link = node("a", label, "button secondary compact");
+    link.href = path + "/" + suffix;
+    exports.append(link);
+  }
+  const generatedAt = version.generated_at ? historyDate(version.generated_at) : "未记录";
+  content.append(node("p", `生成时间 ${generatedAt} · 归档时间 ${historyDate(version.archived_at)} · 仅供查看`, "meta"), exports);
+  if (version.first_release.length) {
+    content.append(historyGroup("首版范围", version.first_release.map((requirement) => {
+      const item = node("li", "", "acceptance-case");
+      const heading = node("div", "", "acceptance-case-heading");
+      heading.append(node("h3", `${requirement.id} ${requirement.name}`));
+      item.append(heading, node("p", requirement.description),
+                  node("h4", "验收条件"), node("p", requirement.acceptance));
+      return item;
+    })));
+  }
+  if (version.acceptance_cases.length) {
+    content.append(historyGroup("验收结果", version.acceptance_cases.map((testCase) =>
+      acceptanceCase(testCase, node("span", acceptanceStatuses[testCase.status], "badge")))));
+  }
+  content.append(reportBody(version.report));
+  $("history-status").textContent = "";
+  content.hidden = false;
+}
+
+function historyGroup(title, items) {
+  const section = node("details", "", "reviews");
+  const list = node("ul", "", "acceptance-cases");
+  list.append(...items);
+  section.append(node("summary", title), list);
+  return section;
 }
 
 function renderReviews(requirements, reviews, firstRelease, busy) {
@@ -359,7 +502,7 @@ function renderAcceptance(firstRelease, busy) {
   $("acceptance-progress").textContent = generating ? "生成中" : cases.length ? `${passed} / ${cases.length} 项通过` : "";
   if (refreshDocument(items, suite?.id)) {
     $("acceptance-error").hidden = true;
-    cases.forEach((testCase, index) => items.append(acceptanceCase(suite.id, testCase, index)));
+    cases.forEach((testCase, index) => items.append(editableAcceptanceCase(suite.id, testCase, index)));
   }
   items.querySelectorAll("select").forEach((select, index) => {
     select.value = cases[index].status;
@@ -367,13 +510,10 @@ function renderAcceptance(firstRelease, busy) {
   });
 }
 
-function acceptanceCase(suiteId, testCase, index) {
-  const item = node("li", "", "acceptance-case");
-  const header = node("div", "", "acceptance-case-heading");
-  const title = `${testCase.requirement_id} ${testCase.name}`;
+function editableAcceptanceCase(suiteId, testCase, index) {
   const status = node("select", "", "acceptance-status");
   status.id = `acceptance-status-${index}`;
-  const caption = node("label", `${title}的验收状态`, "sr-only");
+  const caption = node("label", `${testCase.requirement_id} ${testCase.name}的验收状态`, "sr-only");
   caption.htmlFor = status.id;
   for (const [value, label] of Object.entries(acceptanceStatuses)) status.add(new Option(label, value));
   status.addEventListener("change", async () => {
@@ -383,7 +523,13 @@ function acceptanceCase(suiteId, testCase, index) {
     }, "acceptance-error");
     if (hadFocus && document.activeElement === document.body) status.focus();
   });
-  header.append(node("h3", title), caption, status);
+  return acceptanceCase(testCase, caption, status);
+}
+
+function acceptanceCase(testCase, ...statusControls) {
+  const item = node("li", "", "acceptance-case");
+  const header = node("div", "", "acceptance-case-heading");
+  header.append(node("h3", `${testCase.requirement_id} ${testCase.name}`), ...statusControls);
   const steps = node("ol", "", "acceptance-steps");
   testCase.steps.forEach((step) => steps.append(node("li", step)));
   item.append(header, node("h4", "原验收条件"), node("p", testCase.acceptance),
@@ -616,11 +762,14 @@ $("brief-form").addEventListener("submit", (event) => {
   mutate("confirm", { brief: values, ...(questionsEdited ? { pending_questions: editedQuestions() } : {}) }, "draft-error");
 });
 $("reopen").addEventListener("click", () => {
-  if (window.confirm("修改需求会使已有的竞品分析和 PRD 失效，之后需要重新生成。继续修改吗？")) mutate("reopen");
+  const message = project?.report
+    ? "修改需求会把当前 PRD、首版范围和验收结果存入历史版本。修改后需要重新生成并评审。继续修改吗？"
+    : "修改后需要重新确认需求。继续修改吗？";
+  if (window.confirm(message)) mutate("reopen");
 });
 function allowRegeneration() {
   const hasReview = project?.report && (Object.keys(project.prd_reviews ?? {}).length || project.acceptance_suite);
-  return !hasReview || window.confirm("重新生成成功后会清除当前功能评审、手动修改的验收条件和验收记录。继续重新生成吗？");
+  return !hasReview || window.confirm("生成成功后会将当前 PRD、首版范围和验收结果存入历史版本，新版需要重新评审。生成失败会保留当前版本。继续重新生成吗？");
 }
 $("generate").addEventListener("click", async () => {
   if (requestBusy || !allowRegeneration()) return;
@@ -640,6 +789,11 @@ $("generate-acceptance").addEventListener("click", () => mutate("generate-accept
 $("export-acceptance").addEventListener("click", () => {
   if (project && !$("export-acceptance").disabled) window.location.assign(`/api/projects/${project.id}/acceptance-export`);
 });
+$("report-history").addEventListener("toggle", () => {
+  if ($("report-history").open) loadHistory();
+  else cancelHistoryRequest();
+});
+$("history-version").addEventListener("change", loadHistoryVersion);
 
 $("review-close").addEventListener("click", () => $("review-dialog").close());
 $("review-dialog").addEventListener("cancel", (event) => { if (requestBusy) event.preventDefault(); });
