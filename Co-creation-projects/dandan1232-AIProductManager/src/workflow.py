@@ -61,6 +61,19 @@ def first_release_requirements(state: dict) -> list[dict]:
     return selected
 
 
+def with_archived_report(state: dict) -> dict:
+    updated = state.copy()
+    if state.get("report"):
+        report_id = state.get("report_id")
+        snapshot = {"id": report_id or uuid.uuid4().hex, "title": state["title"],
+                    "generated_at": state.get("report_generated_at") or None, "archived_at": now(),
+                    "report_id": report_id, "report": state["report"],
+                    "first_release": first_release_requirements(state),
+                    "acceptance_suite": copy.deepcopy(state.get("acceptance_suite"))}
+        updated["report_history"] = [snapshot, *state.get("report_history", [])]
+    return updated
+
+
 class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -218,12 +231,14 @@ class Workflow:
         self.checkpoint(state, "confirmed", "需求已确认，可以开始分析")
 
     def reopen(self, state: dict) -> None:
-        # Remove stale deliverables after changing the decision baseline.
         questions = state.get("confirmed_questions", pending_questions(state))
-        state.update(confirmed_brief=None, pending_questions=questions, report="", report_id=None,
-                     prd=None, prd_reviews={}, assessment=None, sources=[], competitors=[],
-                     notices=[], conflicts=[], research_summary="", acceptance_suite=None, error="", ready=True)
-        self.checkpoint(state, "confirm", "请修改并重新确认需求；旧分析结果已失效")
+        reopened = with_archived_report(state)
+        reopened.update(confirmed_brief=None, pending_questions=questions, report="", report_id=None,
+                        report_generated_at=None,
+                        prd=None, prd_reviews={}, assessment=None, sources=[], competitors=[],
+                        notices=[], conflicts=[], research_summary="", acceptance_suite=None, error="", ready=True)
+        self.checkpoint(reopened, "confirm", "请修改并重新确认需求；旧分析结果已失效")
+        state.update(reopened)
 
     def generate(self, state: dict, online: bool) -> None:
         if state["confirmed_brief"] is None:
@@ -291,7 +306,8 @@ class Workflow:
         except AppError:
             raise AppError("一致性复核需要返回有效的冲突列表，请重试。", 502) from None
         generated.update(report_id=uuid.uuid4().hex, report_generated_at=now(), acceptance_suite=None)
-        completed = {**state, **generated}
+        completed = with_archived_report(state)
+        completed.update(generated)
         completed["report"] = render_report(completed)
         activity = "草稿存在待修正的冲突，请检查" if completed["conflicts"] else "PRD 草稿已生成，请检查建议内容"
         self.complete(completed, "done", activity)
@@ -315,7 +331,6 @@ class Workflow:
         if previous_acceptance != current_acceptance:
             state["acceptance_suite"] = None
         reviews[str(index)] = {"decision": decision, "acceptance": acceptance}
-        state.setdefault("report_generated_at", state["updated_at"])
         state["report"] = render_report(state)
         self.store.save(state)
 
@@ -372,7 +387,8 @@ class Workflow:
 
 def render_report(state: dict) -> str:
     b, a, p = state["confirmed_brief"], state["assessment"], state["prd"]
-    lines = [f"# {b['title']} · 产品需求文档", "", f"生成时间：{state['report_generated_at']}", "",
+    generated_at = state.get("report_generated_at") or "未记录"
+    lines = [f"# {b['title']} · 产品需求文档", "", f"生成时间：{generated_at}", "",
              "> 待评审草稿。第一节记录用户确认的需求。分析与未评审的功能为 AI 建议。", "",
              "## 1. 已确认需求", ""]
     for key, label in zip(BRIEF_KEYS, BRIEF_LABELS):

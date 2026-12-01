@@ -119,14 +119,75 @@ class WorkflowTests(unittest.TestCase):
             self.assertFalse(self.state[key])
         self.assertIsNone(self.state["prd"])
 
+    def test_report_replacement_archives_read_only_deliverables_in_order(self):
+        self.assertNotIn("report_history", self.state)
+        self.confirmed()
+        self.flow.generate(self.state, False)
+        self.assertNotIn("report_history", self.store.get(self.state["id"]))
+        first_id = self.state["report_id"]
+        self.flow.review_requirement(self.state, 0, "first_release", "保存后刷新还能看到任务", first_id)
+        self.flow.generate_acceptance(self.state)
+        suite = self.state["acceptance_suite"]
+        self.flow.mark_acceptance(self.state, suite["id"], "F01", "passed")
+        first = copy.deepcopy(self.state)
+
+        self.flow.generate(self.state, False)
+        second_id = self.state["report_id"]
+        self.assertNotEqual(first_id, second_id)
+        snapshot, = self.state["report_history"]
+        self.assertEqual(snapshot, {"id": first_id, "title": first["title"],
+                                    "generated_at": first["report_generated_at"], "archived_at": snapshot["archived_at"],
+                                    "report_id": first_id, "report": first["report"],
+                                    "first_release": first_release_requirements(first),
+                                    "acceptance_suite": first["acceptance_suite"]})
+        self.assertGreaterEqual(snapshot["archived_at"], snapshot["generated_at"])
+        suite["cases"][0]["steps"].append("不应出现在历史版本里的步骤")
+        self.assertEqual(snapshot["acceptance_suite"], first["acceptance_suite"])
+        with self.assertRaises(AppError):
+            self.flow.review_requirement(self.state, 0, "later", "旧版不能再评审", first_id)
+        with self.assertRaises(AppError):
+            self.flow.mark_acceptance(self.state, suite["id"], "F01", "needs_fix")
+
+        self.flow.generate(self.state, False)
+        restored = Store(self.path).get(self.state["id"])
+        self.assertEqual([version["id"] for version in restored["report_history"]], [second_id, first_id])
+        self.assertEqual(restored["report_history"][1], snapshot)
+
+    def test_reopening_legacy_report_archives_once_without_inventing_generation_time(self):
+        self.confirmed()
+        self.flow.generate(self.state, False)
+        report = self.state["report"]
+        title = self.state["title"]
+        for key in ("report_id", "report_generated_at", "prd_reviews"):
+            self.state.pop(key)
+        self.store.save(self.state)
+
+        self.flow.reopen(self.state)
+        restored = Store(self.path).get(self.state["id"])
+        self.assertFalse(restored["report"])
+        snapshot, = restored["report_history"]
+        self.assertTrue(snapshot["id"])
+        self.assertEqual(snapshot["title"], title)
+        self.assertIsNone(snapshot["report_id"])
+        self.assertIsNone(snapshot["generated_at"])
+        self.assertEqual(snapshot["report"], report)
+        self.assertEqual(snapshot["first_release"], [])
+        self.assertIsNone(snapshot["acceptance_suite"])
+
+        self.flow.reopen(restored)
+        self.flow.confirm(restored, {**BRIEF, "title": "新名字"})
+        self.flow.generate(restored, False)
+        self.assertEqual(restored["report_history"], [snapshot])
+
     def test_regeneration_failures_keep_saved_report_until_retry_succeeds(self):
         self.confirmed()
+        self.flow.generate(self.state, False)
         self.model.conflicts = ["上一版的待解决冲突"]
         self.flow.generate(self.state, True)
         old_id = self.state["report_id"]
         self.flow.review_requirement(self.state, 0, "first_release", "上一版的用户验收条件", old_id)
         result_fields = ("report", "report_id", "report_generated_at", "prd", "prd_reviews", "assessment",
-                         "sources", "competitors", "research_summary", "conflicts", "notices")
+                         "sources", "competitors", "research_summary", "conflicts", "notices", "report_history")
         previous = self.store.get(self.state["id"])
         self.model.conflicts = []
 
@@ -153,6 +214,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(current["sources"], [])
         self.assertIn("未获得竞品资料", current["report"])
         self.assertNotIn("上一版的用户验收条件", current["report"])
+        self.assertEqual(current["report_history"][0]["report_id"], old_id)
+        self.assertEqual(current["report_history"][1:], previous["report_history"])
 
     def test_interrupted_regeneration_keeps_report_readable_during_run_and_restart(self):
         self.confirmed()
@@ -171,6 +234,7 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(running["report"], old_report)
                 self.assertEqual(running["prd"], old_prd)
                 self.assertTrue(running["sources"])
+                self.assertNotIn("report_history", running)
                 raise KeyboardInterrupt()
             return original(role, context)
 
@@ -183,6 +247,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(restored["report"], old_report)
         self.assertEqual(restored["prd"], old_prd)
         self.assertTrue(restored["sources"])
+        self.assertNotIn("report_history", restored)
 
     def test_initial_generation_failure_does_not_publish_partial_results(self):
         self.confirmed()
@@ -214,10 +279,12 @@ class WorkflowTests(unittest.TestCase):
         with patch.object(self.model, "run", side_effect=model_reply):
             self.flow.generate(self.state, False)
             self.state.pop("report_id")
+            self.state.pop("report_generated_at")
             self.state.pop("acceptance_suite")
             self.flow.review_requirement(self.state, 2, "first_release", "列表显示同名任务", None)
             self.flow.review_requirement(self.state, 0, "first_release", "保存后返回列表", None)
             report = self.state["report"]
+            self.assertIn("生成时间：未记录", report)
             self.flow.generate_acceptance(self.state)
 
         requirements = first_release_requirements(self.state)
