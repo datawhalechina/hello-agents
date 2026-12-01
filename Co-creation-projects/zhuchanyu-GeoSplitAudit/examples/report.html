@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoSplitAudit · 划分审计报告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f3ee;color:#162f32;font:16px/1.65 Inter,"Microsoft YaHei",sans-serif}
+main{max-width:1040px;margin:32px auto;padding:0 22px}header,section{background:#fff;border:1px solid #c5d2cd;padding:22px 28px;margin:0 0 14px}
+header{background:#103c3e;color:#fff;border-top:5px solid #c2dc6e}header p{color:#d5e1dd}
+h1{font-size:clamp(26px,4vw,42px);line-height:1.2;margin:12px 0}h2{font-size:20px;margin:0 0 12px}
+p{margin:10px 0}.stats{display:flex;gap:32px;flex-wrap:wrap;margin-top:22px}.stats b{font:600 32px/1.2 Inter,sans-serif;color:#d8ed9b;display:block}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th,td{padding:10px;border-bottom:1px solid #dfe7e3;vertical-align:top;overflow-wrap:anywhere}
+th{background:#edf3ee}.scroll{overflow-x:auto}summary{cursor:pointer;font-weight:bold}@media print{body{background:white}main{margin:0;max-width:none}tr{break-inside:avoid}}
+</style><main><header><div>GeoSplitAudit · 遥感数据集划分审计</div><h1>发现跨划分证据</h1>
+<p>要求场景独立 · 本地确定性策略 · 划分 test / train / val</p>
+<div class="stats"><div><b>12</b>输入样本</div><div><b>3</b>跨划分证据组</div>
+<div><b>3</b>建议隔离样本</div></div></header>
+<section><h2>跨划分证据</h2><div class='scroll'><table><thead><tr><th scope='col'>检查项</th><th scope='col'>证据值</th><th scope='col'>涉及样本及划分</th></tr></thead><tbody><tr><td>内容指纹</td><td>270f3ef00d7dc3202311b390774806a57aaa5625f3cab03b54826249ffd6648a</td><td>T01 (train)、E01 (test)</td></tr><tr><td>原始场景</td><td>farm-C</td><td>T03 (train)、E02 (test)</td></tr><tr><td>原始场景</td><td>port-B</td><td>T02 (train)、V01 (val)</td></tr></tbody></table></div><p>每行是一组证据。同一样本可能出现在多组中。相同指纹提示内容重复，同景切片是否违规取决于评估协议。</p></section>
+<section><h2>隔离预演与复查</h2><div class='scroll'><table><thead><tr><th scope='col'>建议隔离</th><th scope='col'>当前划分</th><th scope='col'>触发规则</th><th scope='col'>保留划分</th></tr></thead><tbody><tr><td>T03</td><td>train</td><td>原始场景</td><td>test</td></tr><tr><td>T02</td><td>train</td><td>原始场景</td><td>val</td></tr><tr><td>T01</td><td>train</td><td>内容指纹</td><td>test</td></tr></tbody></table></div><p>隔离后保留 9 条，复查结果为「已检规则未发现冲突」。原始清单保持原样。</p><div class='scroll'><table><thead><tr><th scope='col'>检查项</th><th scope='col'>审计前有值样本</th><th scope='col'>隔离后有值样本</th><th scope='col'>隔离后冲突组</th></tr></thead><tbody><tr><td>内容指纹</td><td>12 / 12</td><td>9 / 9</td><td>0</td></tr><tr><td>原始场景</td><td>12 / 12</td><td>9 / 9</td><td>0</td></tr></tbody></table></div></section>
+<section><details open><summary>查看决策记录</summary><div class='scroll'><table><thead><tr><th scope='col'>角色</th><th scope='col'>动作</th><th scope='col'>决策来源</th></tr></thead><tbody><tr><td>审计员</td><td>检查内容指纹</td><td>角色选择</td></tr><tr><td>审计员</td><td>检查原始场景</td><td>角色选择</td></tr><tr><td>修复员</td><td>模拟隔离原始场景，移出 2 条</td><td>角色选择</td></tr><tr><td>修复员</td><td>模拟隔离内容指纹，移出 1 条</td><td>角色选择</td></tr></tbody></table></div></details></section>
+<section><h2>如何使用这份报告</h2><p>回看证据组对应的原图和采样协议，再决定是否采用候选清单。缺失字段、重编码后的近重复和相邻区域重叠会限制审计覆盖。若模型已使用这些数据训练，仍需在确定方案后重新训练和评估。</p></section>
+</main></html>
