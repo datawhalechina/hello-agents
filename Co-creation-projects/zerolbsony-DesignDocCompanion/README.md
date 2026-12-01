@@ -26,7 +26,23 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-按 HelloAgents 的配置方式设置模型环境变量，例如 `LLM_MODEL_ID`、`LLM_API_KEY` 和可选的 `LLM_BASE_URL`。本项目不在代码中保存密钥。
+HelloAgents 需要模型名称、API 密钥和服务地址。本项目不在代码中保存密钥。
+
+在项目目录创建 `.env` 文件（可从示例复制），并填入模型服务提供的真实配置：
+
+```bash
+cp .env.example .env
+```
+
+`.env` 至少需要包含 `LLM_MODEL_ID`、`LLM_API_KEY` 和 `LLM_BASE_URL`。例如，使用 OpenAI 兼容服务时：
+
+```dotenv
+LLM_MODEL_ID=你的模型名称
+LLM_API_KEY=你的真实API密钥
+LLM_BASE_URL=https://你的模型服务地址/v1
+```
+
+请将示例值替换成所选服务商提供的值。`.env` 含有密钥，不要提交到 Git。
 
 ```bash
 python main.py sample_design.md
