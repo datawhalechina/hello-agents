@@ -618,10 +618,18 @@ $("brief-form").addEventListener("submit", (event) => {
 $("reopen").addEventListener("click", () => {
   if (window.confirm("修改需求会使已有的竞品分析和 PRD 失效，之后需要重新生成。继续修改吗？")) mutate("reopen");
 });
+function allowRegeneration() {
+  const hasReview = project?.report && (Object.keys(project.prd_reviews ?? {}).length || project.acceptance_suite);
+  return !hasReview || window.confirm("重新生成成功后会清除当前功能评审、手动修改的验收条件和验收记录。继续重新生成吗？");
+}
 $("generate").addEventListener("click", async () => {
+  if (requestBusy || !allowRegeneration()) return;
   if (await mutate("generate", { online: $("online").checked }) && project?.busy) setTab("research");
 });
-$("retry").addEventListener("click", () => mutate("retry"));
+$("retry").addEventListener("click", () => {
+  if (requestBusy || (project?.retry_action === "generate" && !allowRegeneration())) return;
+  return mutate("retry");
+});
 $("export").addEventListener("click", () => {
   if (project?.report && !project.busy) window.location.assign(`/api/projects/${project.id}/export`);
 });
