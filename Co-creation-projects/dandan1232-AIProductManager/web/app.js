@@ -22,6 +22,8 @@ let reviewTarget = null;
 let historyProjectId = null;
 let historyCount = 0;
 let historyRequest = null;
+let comparisonSnapshot = null;
+let comparisonRequest = null;
 const welcome = $("conversation").firstElementChild.cloneNode(true);
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const activeMotions = new Set();
@@ -275,6 +277,7 @@ function renderResearch() {
 
 function renderReport() {
   renderHistory();
+  renderComparison();
   const requirements = project?.report ? project.prd?.requirements ?? [] : [];
   const reviews = project?.prd_reviews ?? {};
   const firstRelease = requirements.filter((_, index) => reviews[index]?.decision === "first_release").length;
@@ -441,6 +444,118 @@ function historyGroup(title, items) {
   list.append(...items);
   section.append(node("summary", title), list);
   return section;
+}
+
+function sameComparisonContext(snapshot) {
+  return project?.id === snapshot.id && project.report_id === snapshot.report_id
+    && project.report === snapshot.report && project.history_count === snapshot.history_count;
+}
+
+function renderComparison() {
+  $("report-comparison").hidden = !project?.report || !project.history_count;
+  $("compare-previous").disabled = requestBusy;
+  $("retry-comparison").disabled = requestBusy;
+  if (comparisonSnapshot && !sameComparisonContext(comparisonSnapshot)) closeComparison();
+}
+
+function closeComparison() {
+  comparisonRequest?.abort();
+  comparisonRequest = null;
+  comparisonSnapshot = null;
+  $("comparison-panel").hidden = true;
+  $("comparison-content").replaceChildren();
+  $("comparison-status").textContent = "";
+  $("comparison-error").hidden = true;
+  $("retry-comparison").hidden = true;
+  $("compare-previous").textContent = "与上一版对比";
+  $("compare-previous").setAttribute("aria-expanded", "false");
+}
+
+function toggleComparison() {
+  if (!$("comparison-panel").hidden) {
+    closeComparison();
+    return;
+  }
+  return loadComparison();
+}
+
+async function loadComparison() {
+  if (requestBusy || !project?.report || !project.history_count) return;
+  comparisonRequest?.abort();
+  const snapshot = project;
+  const controller = new AbortController();
+  comparisonSnapshot = snapshot;
+  comparisonRequest = controller;
+  $("comparison-panel").hidden = false;
+  $("comparison-content").replaceChildren();
+  $("comparison-status").textContent = "正在读取版本差异…";
+  $("comparison-error").hidden = true;
+  $("retry-comparison").hidden = true;
+  $("compare-previous").textContent = "关闭对比";
+  $("compare-previous").setAttribute("aria-expanded", "true");
+  const isCurrent = () => comparisonRequest === controller && sameComparisonContext(snapshot);
+  try {
+    const result = await api(`/api/projects/${encodeURIComponent(snapshot.id)}/compare-previous`, undefined, controller.signal);
+    if (!isCurrent()) return;
+    if (result.current.id !== (snapshot.report_id ?? null)) {
+      throw new Error("当前 PRD 已更新，请刷新页面后重新对比。");
+    }
+    renderComparisonResult(result);
+  } catch (error) {
+    if (!isCurrent()) return;
+    $("comparison-status").textContent = "";
+    showError(error, "comparison-error");
+    $("retry-comparison").hidden = false;
+  } finally {
+    if (comparisonRequest === controller) comparisonRequest = null;
+  }
+}
+
+function renderComparisonResult({ previous, current, sections }) {
+  const content = $("comparison-content");
+  const versions = node("div", "", "comparison-versions");
+  versions.append(comparisonVersion("上一版", previous), comparisonVersion("当前版", current));
+  content.append(versions);
+  const groups = new Map();
+  let count = 0;
+  for (const { section, heading, changes } of sections) {
+    let group = groups.get(section);
+    if (!group) {
+      group = node("section", "", "comparison-section");
+      group.append(node("h3", section));
+      groups.set(section, group);
+      content.append(group);
+    }
+    if (heading) group.append(node("h4", heading));
+    const list = node("ul", "", "comparison-changes");
+    list.append(...changes.map(comparisonChange));
+    group.append(list);
+    count += changes.length;
+  }
+  $("comparison-status").textContent = count ? `共 ${count} 处改动。` : "两版 PRD 内容相同。";
+}
+
+function comparisonVersion(label, version) {
+  const item = node("div", "", "comparison-version");
+  const generatedAt = version.generated_at ? historyDate(version.generated_at) : "未记录";
+  item.append(node("strong", label), node("p", version.title), node("p", `生成时间 ${generatedAt}`, "meta"));
+  if (version.archived_at) item.append(node("p", `归档时间 ${historyDate(version.archived_at)}`, "meta"));
+  return item;
+}
+
+function comparisonChange(change) {
+  const labels = { added: "新增", removed: "删除", modified: "修改" };
+  const item = node("li", "", "comparison-change");
+  const excerpts = node("div", "", "comparison-excerpts");
+  item.dataset.change = change.type;
+  for (const [label, lines] of [["上一版", change.before], ["当前版", change.after]]) {
+    if (!lines.length) continue;
+    const excerpt = node("div", "", "comparison-excerpt");
+    excerpt.append(node("strong", label), node("p", lines.join("\n")));
+    excerpts.append(excerpt);
+  }
+  item.append(node("strong", labels[change.type]), excerpts);
+  return item;
 }
 
 function renderReviews(requirements, reviews, firstRelease, busy) {
@@ -794,6 +909,11 @@ $("report-history").addEventListener("toggle", () => {
   else cancelHistoryRequest();
 });
 $("history-version").addEventListener("change", loadHistoryVersion);
+$("compare-previous").addEventListener("click", toggleComparison);
+$("retry-comparison").addEventListener("click", () => {
+  $("compare-previous").focus();
+  return loadComparison();
+});
 
 $("review-close").addEventListener("click", () => $("review-dialog").close());
 $("review-dialog").addEventListener("cancel", (event) => { if (requestBusy) event.preventDefault(); });

@@ -98,6 +98,15 @@
           <p id="history-error" class="notice error" role="alert" hidden></p>
           <div id="history-content" hidden></div>
         </details>
+        <div id="report-comparison" class="report-comparison" hidden>
+          <button id="compare-previous" class="button secondary compact" type="button" aria-controls="comparison-panel" aria-expanded="false">与上一版对比</button>
+          <section id="comparison-panel" class="comparison-panel" aria-label="版本差异" hidden>
+            <p id="comparison-status" class="meta" role="status"></p>
+            <p id="comparison-error" class="notice error" role="alert" hidden></p>
+            <button id="retry-comparison" class="button secondary compact" type="button" hidden>重试</button>
+            <div id="comparison-content"></div>
+          </section>
+        </div>
         <details id="reviews" class="reviews" hidden>
           <summary><span>功能评审</span><span id="review-progress" class="meta"></span></summary>
           <ul id="review-items" class="review-items"></ul>
