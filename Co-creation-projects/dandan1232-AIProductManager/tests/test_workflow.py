@@ -92,6 +92,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("需要优先修正的需求冲突", self.state["report"])
         self.assertEqual(self.state["confirmed_brief"], BRIEF)
 
+    def test_missing_audit_conflicts_does_not_replace_report(self):
+        self.confirmed()
+        self.flow.generate(self.state, False)
+        previous = self.store.get(self.state["id"])
+        original = self.model.run
+
+        def omit_conflicts(role, context):
+            return {} if role == "audit" else original(role, context)
+
+        with patch.object(self.model, "run", side_effect=omit_conflicts), self.assertRaises(AppError) as raised:
+            self.flow.generate(self.state, False)
+        self.assertEqual(raised.exception.status, 502)
+        self.assertIn("冲突列表", str(raised.exception))
+        saved = self.store.get(self.state["id"])
+        self.assertEqual(saved["stage"], "audit")
+        self.assertEqual(saved["report_id"], previous["report_id"])
+        self.assertEqual(saved["report"], previous["report"])
+
     def test_reopening_invalidates_all_derived_results(self):
         self.confirmed()
         self.flow.generate(self.state, True)

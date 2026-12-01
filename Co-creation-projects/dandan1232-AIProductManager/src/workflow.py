@@ -273,7 +273,10 @@ class Workflow:
                             ("user_stories", "nonfunctional", "milestones", "open_questions")}}
         self.checkpoint(state, "audit", "正在核对 PRD 是否遵守已确认的需求")
         audit = self.backend.run("audit", {"confirmed_brief": confirmed, "draft": generated["prd"]})
-        generated["conflicts"] = strings(audit.get("conflicts", []))
+        try:
+            generated["conflicts"] = strings(audit.get("conflicts"))
+        except AppError:
+            raise AppError("一致性复核需要返回有效的冲突列表，请重试。", 502) from None
         generated.update(report_id=uuid.uuid4().hex, report_generated_at=now(), acceptance_suite=None)
         completed = {**state, **generated}
         completed["report"] = render_report(completed)
