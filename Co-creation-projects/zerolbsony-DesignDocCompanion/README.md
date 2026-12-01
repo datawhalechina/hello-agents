@@ -28,7 +28,7 @@ pip install -r requirements.txt
 
 HelloAgents 需要模型名称、API 密钥和服务地址。本项目不在代码中保存密钥。
 
-在项目目录创建 `.env` 文件（可从示例复制），并填入模型服务提供的真实配置：
+在项目目录创建 `.env` 文件（可从示例复制），并填入模型服务提供的真实配置。程序会从项目目录显式加载此文件：
 
 ```bash
 cp .env.example .env

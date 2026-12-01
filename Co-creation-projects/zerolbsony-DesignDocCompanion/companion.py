@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Protocol
+
+from dotenv import load_dotenv
 
 
 SYSTEM_PROMPT = """你是一名技术设计文档陪读助手，目标是帮助工程师快速理解设计的动机、推导过程和取舍。
@@ -55,7 +58,9 @@ class DesignDocCompanion:
 
     @classmethod
     def from_helloagents(cls) -> DesignDocCompanion:
-        """Create the companion with the default HelloAgents LLM configuration."""
+        """Create the companion after loading this project's local environment."""
+        load_dotenv(dotenv_path=Path(__file__).with_name(".env"), override=False)
+
         from hello_agents import HelloAgentsLLM, SimpleAgent
 
         agent = SimpleAgent(
