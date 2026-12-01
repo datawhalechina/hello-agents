@@ -128,6 +128,31 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(confirmed["confirmed_questions"], state["assumptions"])
 
+    def test_duplicate_confirmation_keeps_completed_report_and_acceptance(self):
+        state = self.create()
+        path = "/api/projects/" + state["id"]
+        self.assertEqual(self.request(path + "/confirm", {"brief": BRIEF})[0], 200)
+        self.assertEqual(self.request(path + "/generate", {"online": False})[0], 200)
+        generated = self.wait(state["id"])
+        self.assertEqual(self.request(path + "/review", {
+            "index": 0, "decision": "first_release", "report_id": generated["report_id"],
+            "acceptance": "保存后能重新打开任务",
+        })[0], 200)
+        self.assertEqual(self.request(path + "/generate-acceptance", {})[0], 200)
+        completed = self.wait(state["id"])
+        self.assertTrue(completed["acceptance_suite"])
+
+        new_brief = {**BRIEF, "title": "旧标签页的草稿"}
+        status, result, _ = self.request(path + "/confirm", {"brief": new_brief})
+        self.assertEqual(status, 409)
+        self.assertIn("刷新页面", result["error"])
+        self.assertEqual(self.request(path)[1], completed)
+
+        self.assertEqual(self.request(path + "/reopen", {})[0], 200)
+        status, confirmed, _ = self.request(path + "/confirm", {"brief": new_brief})
+        self.assertEqual(status, 200)
+        self.assertEqual(confirmed["confirmed_brief"], new_brief)
+
     def test_legacy_report_without_review_fields_is_reviewable(self):
         state = self.create()
         path = "/api/projects/" + state["id"]

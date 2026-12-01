@@ -192,6 +192,8 @@ class Workflow:
         self.store.save(state)
 
     def confirm(self, state: dict, value: dict, questions=None) -> None:
+        if state["confirmed_brief"] is not None:
+            raise AppError("这份需求已经确认。请刷新页面，再选择「修改已确认需求」。", 409)
         confirmed = brief(value)
         if not confirmed["title"] or not confirmed["problem"]:
             raise AppError("至少填写产品名称和要解决的问题，再确认需求。")
