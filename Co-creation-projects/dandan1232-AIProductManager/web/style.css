@@ -77,6 +77,16 @@
 .comparison-change>strong{display:block;margin-bottom:4px}
 .comparison-excerpt{min-width:0}
 .comparison-excerpt p{white-space:pre-wrap}
+.review-import{margin:4px 0 12px}
+.review-import-panel{margin-top:10px;padding:12px;border:1px solid #dfe5f0;border-radius:6px;font-size:.875rem;overflow-wrap:anywhere}
+#review-import-status:not(:empty){margin-bottom:8px}
+#review-import-error{margin-bottom:8px}
+#review-import-choices{min-inline-size:0;margin:0;padding:0;border:0}
+#review-import-choices legend{padding:0 0 8px;font-size:.8125rem;color:#364766}
+.review-import-option{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--p-ink);font-weight:600;cursor:pointer}
+.review-import-option input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--p-accent)}
+.review-import-candidate .comparison-excerpts{margin-top:8px;padding:8px;background:#f0f4fc;border-radius:5px}
+#review-import-submit{margin-top:10px}
 .acceptance-tools{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 0}
 .acceptance-tools .meta{flex:1 1 14rem}
 #acceptance-error{margin:0 0 12px}

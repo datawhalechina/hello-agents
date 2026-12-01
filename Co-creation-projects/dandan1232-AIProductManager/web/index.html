@@ -109,6 +109,22 @@
         </div>
         <details id="reviews" class="reviews" hidden>
           <summary><span>功能评审</span><span id="review-progress" class="meta"></span></summary>
+          <div id="review-import" class="review-import" hidden>
+            <button id="review-import-open" class="button secondary compact" type="button" aria-controls="review-import-panel" aria-expanded="false">从上一版带入</button>
+            <section id="review-import-panel" class="review-import-panel" aria-label="带入上一版评审" hidden>
+              <p id="review-import-status" class="meta" role="status"></p>
+              <p id="review-import-error" class="notice error" role="alert" hidden></p>
+              <button id="review-import-retry" class="button secondary compact" type="button" hidden>重试</button>
+              <form id="review-import-form" hidden>
+                <fieldset id="review-import-choices">
+                  <legend>勾选要沿用上一版首版决定和验收条件的功能</legend>
+                  <ul id="review-import-items" class="acceptance-cases"></ul>
+                </fieldset>
+                <p class="meta">历史验收用例和结果可在「历史版本」查看。</p>
+                <button id="review-import-submit" class="button primary compact" type="submit" disabled>带入所选评审</button>
+              </form>
+            </section>
+          </div>
           <ul id="review-items" class="review-items"></ul>
           <div class="release-checklist">
             <span id="release-checklist-hint" class="meta"></span>

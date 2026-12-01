@@ -24,6 +24,7 @@ let historyCount = 0;
 let historyRequest = null;
 let comparisonSnapshot = null;
 let comparisonRequest = null;
+let reviewImport = null;
 const welcome = $("conversation").firstElementChild.cloneNode(true);
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const activeMotions = new Set();
@@ -446,7 +447,7 @@ function historyGroup(title, items) {
   return section;
 }
 
-function sameComparisonContext(snapshot) {
+function sameReportContext(snapshot) {
   return project?.id === snapshot.id && project.report_id === snapshot.report_id
     && project.report === snapshot.report && project.history_count === snapshot.history_count;
 }
@@ -455,7 +456,7 @@ function renderComparison() {
   $("report-comparison").hidden = !project?.report || !project.history_count;
   $("compare-previous").disabled = requestBusy;
   $("retry-comparison").disabled = requestBusy;
-  if (comparisonSnapshot && !sameComparisonContext(comparisonSnapshot)) closeComparison();
+  if (comparisonSnapshot && !sameReportContext(comparisonSnapshot)) closeComparison();
 }
 
 function closeComparison() {
@@ -493,7 +494,7 @@ async function loadComparison() {
   $("retry-comparison").hidden = true;
   $("compare-previous").textContent = "关闭对比";
   $("compare-previous").setAttribute("aria-expanded", "true");
-  const isCurrent = () => comparisonRequest === controller && sameComparisonContext(snapshot);
+  const isCurrent = () => comparisonRequest === controller && sameReportContext(snapshot);
   try {
     const result = await api(`/api/projects/${encodeURIComponent(snapshot.id)}/compare-previous`, undefined, controller.signal);
     if (!isCurrent()) return;
@@ -559,8 +560,10 @@ function comparisonChange(change) {
 }
 
 function renderReviews(requirements, reviews, firstRelease, busy) {
-  $("reviews").hidden = !requirements.length;
-  if (!requirements.length) $("reviews").open = false;
+  const canImport = Boolean(project?.report && project.history_count);
+  $("reviews").hidden = !requirements.length && !canImport;
+  if ($("reviews").hidden) $("reviews").open = false;
+  renderReviewImport(canImport, busy);
   $("export-checklist").disabled = !firstRelease || busy;
   $("release-checklist-hint").textContent = firstRelease
     ? `${firstRelease} 项功能标为「首版做」`
@@ -588,6 +591,111 @@ function renderReviews(requirements, reviews, firstRelease, busy) {
   }
   for (const button of items.querySelectorAll("[data-review-index]")) {
     button.disabled = busy;
+  }
+}
+
+function isCurrentReviewImport(session) {
+  return reviewImport === session && sameReportContext(session.snapshot)
+    && project.acceptance_suite?.id === session.snapshot.acceptance_suite?.id;
+}
+
+function renderReviewImport(available, busy) {
+  if (reviewImport && (!available || !isCurrentReviewImport(reviewImport))) closeReviewImport();
+  $("review-import").hidden = !available;
+  $("review-import-open").disabled = busy;
+  $("review-import-retry").disabled = busy;
+  $("review-import-choices").disabled = busy;
+  updateReviewImportSubmit();
+}
+
+function selectedReviewImports() {
+  return Array.from($("review-import-items").querySelectorAll("input:checked"), (input) => Number(input.value));
+}
+
+function updateReviewImportSubmit() {
+  $("review-import-submit").disabled = requestBusy || Boolean(project?.busy) || !selectedReviewImports().length;
+}
+
+function resetReviewImportForm() {
+  $("review-import-error").hidden = true;
+  $("review-import-retry").hidden = true;
+  $("review-import-form").hidden = true;
+  $("review-import-items").replaceChildren();
+  updateReviewImportSubmit();
+}
+
+function closeReviewImport() {
+  reviewImport?.controller.abort();
+  reviewImport = null;
+  resetReviewImportForm();
+  $("review-import-status").textContent = "";
+  $("review-import-panel").hidden = true;
+  $("review-import-open").textContent = "从上一版带入";
+  $("review-import-open").setAttribute("aria-expanded", "false");
+}
+
+async function loadReviewImport() {
+  if (!project?.report || !project.history_count || requestBusy || project.busy) return;
+  reviewImport?.controller.abort();
+  const session = { snapshot: project, controller: new AbortController(), preview: null };
+  reviewImport = session;
+  resetReviewImportForm();
+  $("review-import-panel").hidden = false;
+  $("review-import-open").textContent = "关闭带入";
+  $("review-import-open").setAttribute("aria-expanded", "true");
+  $("review-import-status").textContent = "正在读取可带入的评审…";
+  try {
+    const path = `/api/projects/${encodeURIComponent(session.snapshot.id)}/review-import`;
+    const preview = await api(path, undefined, session.controller.signal);
+    if (!isCurrentReviewImport(session)) return;
+    if (preview.report_id !== (project.report_id ?? null)
+        || preview.acceptance_suite_id !== (project.acceptance_suite?.id ?? null)) {
+      throw new Error("当前 PRD 或验收用例已更新，请刷新页面后重新预览。");
+    }
+    session.preview = preview;
+    $("review-import-status").textContent = preview.candidates.length ? "" : "当前没有可带入的评审。";
+    $("review-import-items").append(...preview.candidates.map(reviewImportCandidate));
+    $("review-import-form").hidden = !preview.candidates.length;
+  } catch (error) {
+    if (!isCurrentReviewImport(session)) return;
+    $("review-import-status").textContent = "";
+    showError(error, "review-import-error");
+    $("review-import-retry").hidden = false;
+  }
+}
+
+function reviewImportCandidate(candidate) {
+  const item = node("li", "", "acceptance-case review-import-candidate");
+  const option = node("label", "", "review-import-option");
+  const checkbox = node("input");
+  checkbox.type = "checkbox";
+  checkbox.value = candidate.index;
+  option.append(checkbox, node("span", `${candidate.id} ${candidate.name}`));
+  const criteria = node("div", "", "comparison-excerpts");
+  const terms = [["上一版验收条件", candidate.previous_acceptance]];
+  if (candidate.current_acceptance !== candidate.previous_acceptance) {
+    terms.push(["当前验收条件", candidate.current_acceptance]);
+  }
+  for (const [label, text] of terms) {
+    const excerpt = node("div", "", "comparison-excerpt");
+    excerpt.append(node("strong", label), node("p", text));
+    criteria.append(excerpt);
+  }
+  item.append(option, node("p", candidate.description), criteria);
+  return item;
+}
+
+async function submitReviewImport(event) {
+  event.preventDefault();
+  const session = reviewImport;
+  if (!session?.preview || !isCurrentReviewImport(session) || requestBusy || project.busy) return;
+  const indices = selectedReviewImports();
+  if (!indices.length) return;
+  const { report_id, source_version_id, acceptance_suite_id } = session.preview;
+  if (acceptance_suite_id && !window.confirm("带入后，当前验收用例和已记录的验收结果将失效，需要重新生成验收用例。继续带入吗？")) return;
+  if (await mutate("review-import", { indices, report_id, source_version_id, acceptance_suite_id }, "review-import-error")) {
+    if (reviewImport === session) closeReviewImport();
+    $("review-import-open").focus();
   }
 }
 
@@ -914,6 +1022,16 @@ $("retry-comparison").addEventListener("click", () => {
   $("compare-previous").focus();
   return loadComparison();
 });
+$("review-import-open").addEventListener("click", () => {
+  if (!$("review-import-panel").hidden) closeReviewImport();
+  else return loadReviewImport();
+});
+$("review-import-retry").addEventListener("click", () => {
+  $("review-import-open").focus();
+  return loadReviewImport();
+});
+$("review-import-items").addEventListener("change", updateReviewImportSubmit);
+$("review-import-form").addEventListener("submit", submitReviewImport);
 
 $("review-close").addEventListener("click", () => $("review-dialog").close());
 $("review-dialog").addEventListener("cancel", (event) => { if (requestBusy) event.preventDefault(); });
