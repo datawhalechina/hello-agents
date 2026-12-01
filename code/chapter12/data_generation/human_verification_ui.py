@@ -11,6 +11,9 @@ from datetime import datetime
 import gradio as gr
 
 
+ProblemView = Tuple[str, str, str, str, str, str, int, int, int, int, str]
+
+
 class HumanVerificationUI:
     """人工验证界面"""
     
@@ -51,16 +54,17 @@ class HumanVerificationUI:
         with open(verification_path, 'w', encoding='utf-8') as f:
             json.dump(self.verifications, f, ensure_ascii=False, indent=2)
     
-    def get_current_problem(self) -> Tuple[str, str, str, str, str, str]:
+    def get_current_problem(self) -> ProblemView:
         """获取当前题目信息"""
         if not self.problems:
-            return "无题目", "", "", "", "", "0/0"
+            return "无题目", "", "", "", "", "", 3, 3, 3, 3, "approved"
 
         problem = self.problems[self.current_index]
         problem_id = problem.get("id", "unknown")
 
         # 获取已有的验证信息
         verification = self.verifications.get(problem_id, {})
+        scores = verification.get("scores", {})
 
         return (
             f"题目 {self.current_index + 1}/{len(self.problems)}",
@@ -68,7 +72,12 @@ class HumanVerificationUI:
             f"答案: {problem.get('answer', 'N/A')}",
             problem.get("solution", ""),
             f"主题: {problem.get('topic', 'N/A')}",
-            verification.get("comments", "")
+            verification.get("comments", ""),
+            scores.get("correctness", 3),
+            scores.get("clarity", 3),
+            scores.get("difficulty_match", 3),
+            scores.get("completeness", 3),
+            verification.get("status", "approved"),
         )
     
     def verify_problem(
@@ -119,13 +128,13 @@ class HumanVerificationUI:
         
         return f"✅ 题目 {problem_id} 验证完成！\n总分: {self.verifications[problem_id]['total_score']:.2f}/5.0"
     
-    def next_problem(self) -> Tuple[str, str, str, str, str, str]:
+    def next_problem(self) -> ProblemView:
         """下一个题目"""
         if self.current_index < len(self.problems) - 1:
             self.current_index += 1
         return self.get_current_problem()
     
-    def prev_problem(self) -> Tuple[str, str, str, str, str, str]:
+    def prev_problem(self) -> ProblemView:
         """上一个题目"""
         if self.current_index > 0:
             self.current_index -= 1
@@ -208,10 +217,15 @@ class HumanVerificationUI:
                 stats_text = gr.Textbox(label="验证统计", lines=10, interactive=False)
                 refresh_stats_btn = gr.Button("🔄 刷新统计")
             
+            problem_outputs = [
+                title, problem_text, answer_text, solution_text, metadata_text, comments_text,
+                correctness_slider, clarity_slider, difficulty_slider, completeness_slider, status_radio,
+            ]
+
             # 加载初始题目
             demo.load(
                 fn=self.get_current_problem,
-                outputs=[title, problem_text, answer_text, solution_text, metadata_text, comments_text]
+                outputs=problem_outputs
             )
             
             # 绑定事件
@@ -223,12 +237,12 @@ class HumanVerificationUI:
             
             next_btn.click(
                 fn=self.next_problem,
-                outputs=[title, problem_text, answer_text, solution_text, metadata_text, comments_text]
+                outputs=problem_outputs
             )
             
             prev_btn.click(
                 fn=self.prev_problem,
-                outputs=[title, problem_text, answer_text, solution_text, metadata_text, comments_text]
+                outputs=problem_outputs
             )
             
             refresh_stats_btn.click(
