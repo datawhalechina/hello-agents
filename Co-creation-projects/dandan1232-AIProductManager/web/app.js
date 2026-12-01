@@ -490,7 +490,7 @@ function rememberProject() {
 function schedulePoll() {
   clearTimeout(pollTimer);
   const version = ++pollVersion;
-  if (!project?.busy) return;
+  if (requestBusy || !project?.busy) return;
   const id = project.id;
   const isCurrent = () => version === pollVersion && project?.id === id;
 
@@ -654,7 +654,7 @@ $("review-form").addEventListener("submit", async (event) => {
 
 function allowSwitch() { return !hasDraftEdits() || window.confirm("草稿有未保存的修改。要放弃修改并切换项目吗？"); }
 function newProject() {
-  if (!allowSwitch()) return;
+  if (requestBusy || !allowSwitch()) return;
   project = null; schedulePoll(); clearDraftEdits(); $("message").value = "";
   $("global-error").hidden = true; $("draft-error").hidden = true;
   rememberProject(); setTab("brief"); render();
@@ -663,14 +663,23 @@ function newProject() {
 $("new-project").addEventListener("click", newProject);
 $("project-select").addEventListener("change", async () => {
   const id = $("project-select").value;
-  if (!allowSwitch()) { $("project-select").value = project?.id || ""; return; }
+  if (requestBusy || !allowSwitch()) { $("project-select").value = project?.id || ""; return; }
   if (!id) { clearDraftEdits(); newProject(); return; }
+  requestBusy = true;
+  schedulePoll();
+  $("global-error").hidden = true;
+  render();
   try {
     const next = await api("/api/projects/" + id);
     project = next; clearDraftEdits(); $("message").value = "";
     $("draft-error").hidden = true;
-    rememberProject(); setTab(project.report ? "report" : "brief"); render(); schedulePoll();
+    rememberProject(); setTab(project.report ? "report" : "brief");
   } catch (error) { showError(error); }
+  finally {
+    $("project-select").value = project?.id || "";
+    requestBusy = false;
+    render(); schedulePoll();
+  }
 });
 document.querySelectorAll("[data-tab]").forEach((button, index, buttons) => {
   button.addEventListener("click", () => setTab(button.dataset.tab));
@@ -712,6 +721,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 async function init() {
+  requestBusy = true;
   render();
   try {
     health = await api("/api/health"); updateConnection();
@@ -721,8 +731,12 @@ async function init() {
       try { project = await api("/api/projects/" + encodeURIComponent(saved)); }
       catch { project = null; rememberProject(); }
     }
-    await refreshProjects(); render(); schedulePoll();
+    await refreshProjects();
   } catch (error) { showError(error); }
+  finally {
+    requestBusy = false;
+    render(); schedulePoll();
+  }
 }
 reducedMotion.addEventListener("change", () => {
   activeMotions.forEach((animation) => animation.cancel());
