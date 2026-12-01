@@ -342,6 +342,71 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request(path + "/export")[0], 409)
         self.assertEqual(self.request(path + "/release-checklist")[0], 409)
 
+    def test_prd_history_shows_and_exports_archived_report_scope_and_results(self):
+        state = self.create()
+        project_path = "/api/projects/" + state["id"]
+        history_path = project_path + "/history"
+        self.assertEqual(state["history_count"], 0)
+        self.assertEqual(self.request(history_path)[:2], (200, []))
+
+        self.assertEqual(self.request(project_path + "/confirm", {"brief": BRIEF})[0], 200)
+        self.assertEqual(self.request(project_path + "/generate", {"online": False})[0], 200)
+        first_report = self.wait(state["id"])
+        self.assertEqual(first_report["history_count"], 0)
+        acceptance = "刷新任务列表后，仍可按名称找到这项任务。"
+        self.assertEqual(self.request(project_path + "/review", {
+            "index": 0, "decision": "first_release", "report_id": first_report["report_id"],
+            "acceptance": acceptance,
+        })[0], 200)
+        self.assertEqual(self.request(project_path + "/generate-acceptance", {})[0], 200)
+        suite = self.wait(state["id"])["acceptance_suite"]
+        self.assertEqual(self.request(project_path + "/mark-acceptance", {
+            "suite_id": suite["id"], "requirement_id": "F01", "status": "needs_fix",
+        })[0], 200)
+        reviewed = self.request(project_path)[1]
+
+        self.assertEqual(self.request(project_path + "/generate", {"online": False})[0], 200)
+        second_report = self.wait(state["id"])
+        self.assertEqual(second_report["history_count"], 1)
+        self.assertNotIn("report_history", second_report)
+        self.assertFalse(second_report["prd_reviews"])
+        self.assertIsNone(second_report["acceptance_suite"])
+        status, reopened, _ = self.request(project_path + "/reopen", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(reopened["history_count"], 2)
+        self.assertFalse(reopened["report"])
+        self.assertNotIn("report_history", reopened)
+
+        status, versions, _ = self.request(history_path)
+        self.assertEqual(status, 200)
+        self.assertEqual([entry["id"] for entry in versions],
+                         [second_report["report_id"], first_report["report_id"]])
+        self.assertEqual(set(versions[1]), {"id", "title", "generated_at", "archived_at"})
+        self.assertEqual(versions[1]["generated_at"], first_report["report_generated_at"])
+        version_path = history_path + "/" + first_report["report_id"]
+        status, version, _ = self.request(version_path)
+        self.assertEqual(status, 200)
+        self.assertEqual(version["report"], reviewed["report"])
+        self.assertEqual(version["first_release"][0]["acceptance"], acceptance)
+        self.assertEqual(version["acceptance_cases"], reviewed["acceptance_suite"]["cases"])
+        for route, expected in (("export", reviewed["report"]), ("release-checklist", acceptance),
+                                ("acceptance-export", "待修复")):
+            with self.subTest(route=route):
+                status, content, headers = self.request(version_path + "/" + route)
+                self.assertEqual(status, 200)
+                self.assertIn(first_report["report_id"][:8], headers["Content-Disposition"])
+                self.assertIn(expected, content.decode())
+
+        second_path = history_path + "/" + second_report["report_id"]
+        self.assertEqual(self.request(second_path)[1]["first_release"], [])
+        self.assertEqual(self.request(second_path)[1]["acceptance_cases"], [])
+        self.assertEqual(self.request(second_path + "/release-checklist")[0], 404)
+        self.assertEqual(self.request(second_path + "/acceptance-export")[0], 404)
+        self.assertEqual(self.request(version_path, {"report": "不能修改历史版本"})[0], 404)
+        another = self.create()
+        other_path = "/api/projects/" + another["id"] + "/history/" + first_report["report_id"]
+        self.assertEqual(self.request(other_path)[0], 404)
+
     def test_cross_origin_mutation_rejected(self):
         status, _, _ = self.request("/api/projects", {"idea": "跨站提交测试"}, {"Origin": "https://example.com"})
         self.assertEqual(status, 403)

@@ -14,11 +14,23 @@ from .services import HelloAgentsBackend, TavilySearch
 from .workflow import ACCEPTANCE_STATUSES, Store, Workflow, first_release_requirements, string
 
 
-def render_release_checklist(state: dict) -> str:
-    requirements = first_release_requirements(state)
+REPORT_EXPORTS = ("export", "release-checklist", "acceptance-export")
+
+
+def project_response(state: dict) -> dict:
+    response = state.copy()
+    response["history_count"] = len(response.pop("report_history", []))
+    return response
+
+
+def version_summary(version: dict) -> dict:
+    return {key: version[key] for key in ("id", "title", "generated_at", "archived_at")}
+
+
+def render_release_checklist(title: str, requirements: list[dict]) -> str:
     if not requirements:
         raise AppError("请先在功能评审中将至少一项标为「首版做」。", 409)
-    lines = [f"# {state['title']} · 首版开发清单", ""]
+    lines = [f"# {title} · 首版开发清单", ""]
     for requirement in requirements:
         name = " ".join(requirement["name"].splitlines())
         description = "\n    ".join(requirement["description"].splitlines())
@@ -177,6 +189,40 @@ def make_server(app: Application, port: int = 8765) -> ThreadingHTTPServer:
             self.end_headers()
             self.wfile.write(data)
 
+        def export_report(self, state: dict, action: str, *, archived: bool = False):
+            if action == "export":
+                content, filename = state["report"], "product-requirements"
+            elif action == "release-checklist":
+                requirements = state["first_release"] if archived else first_release_requirements(state)
+                if archived and not requirements:
+                    raise AppError("这个历史版本没有首版开发清单。", 404)
+                content, filename = render_release_checklist(state["title"], requirements), "first-release-checklist"
+            else:
+                if archived and not state["acceptance_suite"]:
+                    raise AppError("这个历史版本没有验收记录。", 404)
+                content, filename = render_acceptance_suite(state), "first-release-acceptance"
+            if archived:
+                filename += f"-{state['id'][:8]}"
+            self.respond(200, content.encode("utf-8"), "text/markdown; charset=utf-8", filename + ".md")
+
+        def get_report_history(self, state: dict, parts: list[str]):
+            history = state.get("report_history", [])
+            if not parts:
+                self.respond(200, [version_summary(version) for version in history])
+                return
+            if len(parts) != 1 and (len(parts) != 2 or parts[1] not in REPORT_EXPORTS):
+                raise AppError("接口不存在。", 404)
+            version = next((entry for entry in history if entry["id"] == parts[0]), None)
+            if version is None:
+                raise AppError("未找到这个历史版本。", 404)
+            if len(parts) == 2:
+                self.export_report(version, parts[1], archived=True)
+                return
+            suite = version["acceptance_suite"]
+            self.respond(200, {**version_summary(version), "report": version["report"],
+                               "first_release": version["first_release"],
+                               "acceptance_cases": suite["cases"] if suite else []})
+
         def do_GET(self):
             path = urlparse(self.path).path
             try:
@@ -188,17 +234,13 @@ def make_server(app: Application, port: int = 8765) -> ThreadingHTTPServer:
                     parts = path.strip("/").split("/")
                     state = app.store.get(parts[2])
                     if len(parts) == 3:
-                        self.respond(200, state)
-                    elif len(parts) == 4 and parts[3] in ("export", "release-checklist", "acceptance-export"):
+                        self.respond(200, project_response(state))
+                    elif parts[3] == "history":
+                        self.get_report_history(state, parts[4:])
+                    elif len(parts) == 4 and parts[3] in REPORT_EXPORTS:
                         if not state["report"] or state["busy"]:
                             raise AppError("请等待文档生成完成后再导出。", 409)
-                        if parts[3] == "export":
-                            content, filename = state["report"], "product-requirements.md"
-                        elif parts[3] == "release-checklist":
-                            content, filename = render_release_checklist(state), "first-release-checklist.md"
-                        else:
-                            content, filename = render_acceptance_suite(state), "first-release-acceptance.md"
-                        self.respond(200, content.encode("utf-8"), "text/markdown; charset=utf-8", filename)
+                        self.export_report(state, parts[3])
                     else:
                         raise AppError("接口不存在。", 404)
                 elif path in ("/", "/index.html", "/app.js", "/style.css", "/favicon.svg", "/tokens.css", "/font.woff2"):
@@ -239,7 +281,8 @@ def make_server(app: Application, port: int = 8765) -> ThreadingHTTPServer:
                     raise AppError("请求不是有效的 JSON。") from None
                 if not isinstance(body, dict):
                     raise AppError("请求内容应为对象。")
-                self.respond(200, app.dispatch(path, body))
+                result = app.dispatch(path, body)
+                self.respond(200, result if path == "/api/settings" else project_response(result))
             except AppError as exc:
                 self.respond(exc.status, {"error": str(exc)})
             except (BrokenPipeError, ConnectionResetError):
