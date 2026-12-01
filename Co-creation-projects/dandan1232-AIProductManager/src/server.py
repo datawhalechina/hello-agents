@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .config import AppError, ROOT, Settings
+from .report_compare import compare_reports
 from .services import HelloAgentsBackend, TavilySearch
 from .workflow import ACCEPTANCE_STATUSES, Store, Workflow, first_release_requirements, string
 
@@ -223,6 +224,18 @@ def make_server(app: Application, port: int = 8765) -> ThreadingHTTPServer:
                                "first_release": version["first_release"],
                                "acceptance_cases": suite["cases"] if suite else []})
 
+        def compare_previous(self, state: dict):
+            history = state.get("report_history", [])
+            if not state.get("report") or not history:
+                raise AppError("有当前 PRD 和历史版本后，才能进行对比。", 409)
+            previous = history[0]
+            self.respond(200, {
+                "previous": version_summary(previous),
+                "current": {"id": state.get("report_id"), "title": state["title"],
+                            "generated_at": state.get("report_generated_at")},
+                "sections": compare_reports(previous["report"], state["report"]),
+            })
+
         def do_GET(self):
             path = urlparse(self.path).path
             try:
@@ -237,6 +250,8 @@ def make_server(app: Application, port: int = 8765) -> ThreadingHTTPServer:
                         self.respond(200, project_response(state))
                     elif parts[3] == "history":
                         self.get_report_history(state, parts[4:])
+                    elif len(parts) == 4 and parts[3] == "compare-previous":
+                        self.compare_previous(state)
                     elif len(parts) == 4 and parts[3] in REPORT_EXPORTS:
                         if not state["report"] or state["busy"]:
                             raise AppError("请等待文档生成完成后再导出。", 409)

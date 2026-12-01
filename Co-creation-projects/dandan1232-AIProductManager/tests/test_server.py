@@ -407,6 +407,40 @@ class ServerTests(unittest.TestCase):
         other_path = "/api/projects/" + another["id"] + "/history/" + first_report["report_id"]
         self.assertEqual(self.request(other_path)[0], 404)
 
+    def test_compare_previous_uses_latest_archived_report_and_is_read_only(self):
+        state = self.create()
+        path = "/api/projects/" + state["id"]
+        compare_path = path + "/compare-previous"
+        self.assertEqual(self.request(compare_path)[0], 409)
+
+        versions = []
+        for features in ("新增任务", "新增任务和任务列表", "新增任务、任务列表和到期提醒"):
+            if versions:
+                self.assertEqual(self.request(path + "/reopen", {})[0], 200)
+                self.assertEqual(self.request(compare_path)[0], 409)
+            self.assertEqual(self.request(path + "/confirm", {"brief": {**BRIEF, "core_features": features}})[0], 200)
+            self.assertEqual(self.request(path + "/generate", {"online": False})[0], 200)
+            versions.append(self.wait(state["id"]))
+            if len(versions) == 1:
+                self.assertEqual(self.request(compare_path)[0], 409)
+
+        snapshot = self.app.store.get(state["id"])
+        model_calls = len(self.model.calls)
+        status, comparison, _ = self.request(compare_path)
+        self.assertEqual(status, 200)
+        self.assertEqual(comparison["previous"]["id"], versions[1]["report_id"])
+        self.assertEqual(comparison["previous"]["generated_at"], versions[1]["report_generated_at"])
+        self.assertEqual(comparison["current"]["id"], versions[2]["report_id"])
+        self.assertEqual(comparison["current"]["generated_at"], versions[2]["report_generated_at"])
+        self.assertEqual(comparison["sections"], [{
+            "section": "1. 已确认需求", "heading": "核心功能",
+            "changes": [{"type": "modified", "before": ["新增任务和任务列表"],
+                         "after": ["新增任务、任务列表和到期提醒"]}],
+        }])
+        self.assertEqual(self.app.store.get(state["id"]), snapshot)
+        self.assertEqual(len(self.model.calls), model_calls)
+        self.assertEqual(self.request(compare_path, {})[0], 404)
+
     def test_cross_origin_mutation_rejected(self):
         status, _, _ = self.request("/api/projects", {"idea": "跨站提交测试"}, {"Origin": "https://example.com"})
         self.assertEqual(status, 403)
