@@ -58,22 +58,30 @@ class Application:
         cfg = copy.copy(self.settings)
         return Workflow(self.store, self.backend_factory(cfg), self.search_factory(cfg))
 
-    def launch(self, state, workflow, action, *args):
+    def launch(self, state, workflow, action, *, online: bool | None = None):
         state.update(busy=True, error="", retry_action=action)
+        if online is not None:
+            state["online"] = online
         self.store.save(state)
+
+        def fail(message):
+            saved = self.store.get(state["id"])
+            saved.update(busy=False, error=message)
+            self.store.save(saved)
 
         def work():
             try:
+                args = () if online is None else (online,)
                 getattr(workflow, action)(state, *args)
             except AppError as exc:
-                state["error"] = str(exc)
+                fail(str(exc))
             except Exception:
-                state["error"] = "处理没有完成，请重试。若仍失败，请检查服务配置与模型输出格式。"
-            finally:
-                state["busy"] = False
-                self.store.save(state)
+                fail("处理没有完成，请重试。若仍失败，请检查服务配置与模型输出格式。")
 
-        threading.Thread(target=work, daemon=True).start()
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except RuntimeError:
+            fail("暂时无法启动任务，请重试。")
         return self.store.get(state["id"])
 
     def dispatch(self, path: str, body: dict) -> dict:
@@ -95,7 +103,7 @@ class Application:
             workflow = self.workflow()
             if path == "/api/projects":
                 self.settings.validate()
-                state = workflow.create(body.get("idea", ""))
+                state = workflow.create(body.get("idea", ""), persist=False)
                 return self.launch(state, workflow, "interview")
             parts = path.strip("/").split("/")
             if len(parts) != 4 or parts[:2] != ["api", "projects"]:
@@ -106,7 +114,7 @@ class Application:
             questions = body.get("pending_questions")
             if action == "answer":
                 self.settings.validate()
-                workflow.add_answer(state, body.get("answer", ""), body.get("edits"), questions)
+                workflow.add_answer(state, body.get("answer", ""), body.get("edits"), questions, persist=False)
                 return self.launch(state, workflow, "interview")
             if action == "draft":
                 workflow.save_draft(state, body.get("edits", {}), questions)
@@ -135,13 +143,14 @@ class Application:
                     raise AppError("联网选项必须是布尔值。")
                 if online and not self.settings.search_key:
                     raise AppError("请先配置 Tavily 搜索密钥，或取消勾选联网竞品研究。", 503)
-                return self.launch(state, workflow, "generate", online)
+                return self.launch(state, workflow, "generate", online=online)
             elif action == "retry":
                 self.settings.validate()
                 if not state["error"]:
                     raise AppError("当前没有失败的任务。", 409)
                 previous = state.get("retry_action", "interview")
-                return self.launch(state, workflow, previous, *([state.get("online", True)] if previous == "generate" else []))
+                online = state.get("online", False) if previous == "generate" else None
+                return self.launch(state, workflow, previous, online=online)
             else:
                 raise AppError("接口不存在。", 404)
             return self.store.get(state["id"])

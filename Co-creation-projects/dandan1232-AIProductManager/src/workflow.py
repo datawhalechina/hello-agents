@@ -71,9 +71,16 @@ class Store:
             # A killed server cannot continue an old in-flight request.
             for project_id, payload in conn.execute("SELECT id, data FROM projects").fetchall():
                 state = json.loads(payload)
-                if state.get("busy"):
-                    state.update(busy=False, error="上次任务因服务中断未完成，可以重试。")
-                    conn.execute("UPDATE projects SET data=? WHERE id=?", (json.dumps(state, ensure_ascii=False), project_id))
+                messages = state.get("messages", [])
+                # Older versions could save a user message before saving its task.
+                if (not state.get("busy") and not state.get("error") and state.get("stage") == "interview"
+                        and not state.get("ready") and state.get("confirmed_brief") is None
+                        and messages and messages[-1]["role"] == "user"):
+                    state["retry_action"] = "interview"
+                elif not state.get("busy"):
+                    continue
+                state.update(busy=False, error="上次任务因服务中断未完成，可以重试。")
+                conn.execute("UPDATE projects SET data=? WHERE id=?", (json.dumps(state, ensure_ascii=False), project_id))
 
     @contextmanager
     def connect(self):
@@ -108,7 +115,7 @@ class Workflow:
     def __init__(self, store: Store, backend, search):
         self.store, self.backend, self.search = store, backend, search
 
-    def create(self, idea: str) -> dict:
+    def create(self, idea: str, *, persist: bool = True) -> dict:
         idea = string(idea, 12000)
         if len(idea) < 5:
             raise AppError("请用至少 5 个字描述你想做的产品。")
@@ -120,12 +127,17 @@ class Workflow:
                  "assessment": None, "prd": None, "conflicts": [], "report": "", "acceptance_suite": None,
                  "stage": "interview", "activity": "正在理解你的想法", "busy": False, "error": "",
                  "created_at": now(), "updated_at": now()}
-        self.store.save(state)
+        if persist:
+            self.store.save(state)
         return state
 
     def checkpoint(self, state: dict, stage: str, activity: str):
         state.update(stage=stage, activity=activity)
         self.store.save(state)
+
+    def complete(self, state: dict, stage: str, activity: str) -> None:
+        state.update(busy=False, error="")
+        self.checkpoint(state, stage, activity)
 
     def update_draft(self, state: dict, edits: dict, questions=None) -> None:
         if state["confirmed_brief"] is not None:
@@ -176,9 +188,9 @@ class Workflow:
         if ready:
             content += "\n\n请检查右侧草稿，补充或修改后确认。未确定的信息可以保留为空。"
         state["messages"].append({"role": "assistant", "content": content})
-        self.checkpoint(state, "confirm" if ready else "interview", "等待确认需求" if ready else "等待你的回答")
+        self.complete(state, "confirm" if ready else "interview", "等待确认需求" if ready else "等待你的回答")
 
-    def add_answer(self, state: dict, answer: str, edits=None, questions=None) -> None:
+    def add_answer(self, state: dict, answer: str, edits=None, questions=None, *, persist: bool = True) -> None:
         if state["confirmed_brief"] is not None or state["ready"] or state["round"] >= MAX_ROUNDS:
             raise AppError("访谈已结束，请在需求草稿中修改内容。", 409)
         answer = string(answer, 8000)
@@ -189,7 +201,8 @@ class Workflow:
         if edits is not None or questions is not None:
             self.update_draft(state, {} if edits is None else edits, questions)
         state["messages"].append({"role": "user", "content": answer})
-        self.store.save(state)
+        if persist:
+            self.store.save(state)
 
     def confirm(self, state: dict, value: dict, questions=None) -> None:
         if state["confirmed_brief"] is not None:
@@ -281,7 +294,7 @@ class Workflow:
         completed = {**state, **generated}
         completed["report"] = render_report(completed)
         activity = "草稿存在待修正的冲突，请检查" if completed["conflicts"] else "PRD 草稿已生成，请检查建议内容"
-        self.checkpoint(completed, "done", activity)
+        self.complete(completed, "done", activity)
         state.update(completed)
 
     def review_requirement(self, state: dict, index, decision, acceptance, report_id) -> None:
@@ -341,7 +354,7 @@ class Workflow:
         suite = {"id": uuid.uuid4().hex, "report_id": state.get("report_id"),
                  "cases": [cases[item["id"]] for item in requirements]}
         completed = {**state, "acceptance_suite": suite}
-        self.checkpoint(completed, "done", "首版验收用例已生成，等待实际验证")
+        self.complete(completed, "done", "首版验收用例已生成，等待实际验证")
         state.update(completed)
 
     def mark_acceptance(self, state: dict, suite_id, requirement_id, status) -> None:

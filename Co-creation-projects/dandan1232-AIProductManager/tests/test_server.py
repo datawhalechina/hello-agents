@@ -7,9 +7,11 @@ import unittest
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from unittest.mock import patch
 
 from src.config import Settings
 from src.server import Application, make_server
+from src.workflow import Store
 from tests.support import BRIEF, ModelDouble, SearchDouble
 
 
@@ -374,6 +376,127 @@ class ServerTests(unittest.TestCase):
         result = self.wait(state["id"])
         self.assertFalse(result["error"])
         self.assertEqual(sum(m["role"] == "user" for m in result["messages"]), 1)
+
+    def test_interview_input_and_retry_state_are_saved_together_before_worker_starts(self):
+        def interrupt_launch(path, body):
+            with (
+                patch("src.server.threading.Thread"),
+                patch.object(self.app.store, "save", wraps=self.app.store.save) as save,
+            ):
+                state = self.app.dispatch(path, body)
+            self.assertEqual(save.call_count, 1)
+            self.assertTrue(state["busy"])
+            self.assertEqual(state["retry_action"], "interview")
+            self.app.store = Store(Path(self.app.store.path))
+            restored = self.app.store.get(state["id"])
+            self.assertFalse(restored["busy"])
+            self.assertIn("中断", restored["error"])
+            return restored
+
+        idea = "本地需求访谈可以恢复"
+        created = interrupt_launch("/api/projects", {"idea": idea})
+        path = "/api/projects/" + created["id"]
+        self.assertEqual(created["messages"], [{"role": "user", "content": idea}])
+        self.assertEqual(self.request(path + "/retry", {})[0], 200)
+        self.assertFalse(self.wait(created["id"])["error"])
+
+        answer = "主要在下午添加任务"
+        problem = "下午容易忘记做交接"
+        restored = interrupt_launch(path + "/answer", {"answer": answer, "edits": {"problem": problem}})
+        self.assertEqual(restored["messages"][-1], {"role": "user", "content": answer})
+        self.assertEqual(restored["brief"]["problem"], problem)
+        self.assertEqual(self.request(path + "/retry", {})[0], 200)
+        result = self.wait(created["id"])
+        self.assertFalse(result["error"])
+        self.assertEqual(result["round"], 2)
+        self.assertEqual([m["content"] for m in result["messages"] if m["role"] == "user"], [idea, answer])
+
+    def test_legacy_interview_saved_without_task_can_retry_after_restart(self):
+        state = self.create()
+        answer = "下午开始交接"
+        self.app.workflow().add_answer(state, answer)
+        state.pop("retry_action")
+        self.app.store.save(state)
+        self.app.store = Store(Path(self.app.store.path))
+
+        path = "/api/projects/" + state["id"]
+        restored = self.request(path)[1]
+        self.assertIn("中断", restored["error"])
+        self.assertEqual(self.request(path + "/retry", {})[0], 200)
+        result = self.wait(state["id"])
+        self.assertFalse(result["error"])
+        self.assertEqual(result["messages"][-2]["content"], answer)
+
+    def test_generation_retry_uses_saved_online_choice_or_defaults_offline(self):
+        state = self.create()
+        path = "/api/projects/" + state["id"]
+        self.assertEqual(self.request(path + "/confirm", {"brief": BRIEF})[0], 200)
+
+        for online in (True, False, None):
+            with self.subTest(online=online):
+                requested = online is not False
+                with patch("src.server.threading.Thread"):
+                    started = self.app.dispatch(path + "/generate", {"online": requested})
+                self.assertEqual(started["online"], requested)
+                if online is None:
+                    started.pop("online")
+                    self.app.store.save(started)
+                self.app.store = Store(Path(self.app.store.path))
+                self.model.calls.clear()
+                self.assertEqual(self.request(path + "/retry", {})[0], 200)
+                result = self.wait(state["id"])
+                self.assertFalse(result["error"])
+                self.assertEqual(result["online"], bool(online))
+                self.assertEqual(any(role == "research" for role, _ in self.model.calls), bool(online))
+
+    def test_worker_start_failure_keeps_input_and_allows_retry(self):
+        idea = "后台未启动时可以重试访谈"
+        with patch("src.server.threading.Thread") as thread:
+            thread.return_value.start.side_effect = RuntimeError("test: failed to start worker")
+            created = self.app.dispatch("/api/projects", {"idea": idea})
+        self.assertFalse(created["busy"])
+        self.assertIn("启动", created["error"])
+        path = "/api/projects/" + created["id"]
+        self.assertEqual(self.request(path + "/retry", {})[0], 200)
+        result = self.wait(created["id"])
+        self.assertFalse(result["error"])
+        self.assertEqual([m["content"] for m in result["messages"] if m["role"] == "user"], [idea])
+
+    def test_successful_tasks_publish_results_and_release_busy_in_one_write(self):
+        def complete_and_restart(path, body, has_result):
+            with patch("src.server.threading.Thread") as thread:
+                started = self.app.dispatch(path, body)
+            self.assertTrue(started["busy"])
+            work = thread.call_args.kwargs["target"]
+            published = []
+            save = self.app.store.save
+
+            def record_save(state):
+                save(state)
+                if has_result(state):
+                    published.append(state["busy"])
+
+            with patch.object(self.app.store, "save", side_effect=record_save):
+                work()
+            self.assertEqual(published, [False])
+            self.app.store = Store(Path(self.app.store.path))
+            restored = self.app.store.get(started["id"])
+            self.assertTrue(has_result(restored))
+            self.assertFalse(restored["busy"])
+            self.assertFalse(restored["error"])
+            return restored
+
+        interviewed = complete_and_restart(
+            "/api/projects", {"idea": "后台任务完成后继续工作"},
+            lambda state: state["messages"][-1]["role"] == "assistant",
+        )
+        path = "/api/projects/" + interviewed["id"]
+        self.assertEqual(self.request(path + "/confirm", {"brief": BRIEF})[0], 200)
+        report = complete_and_restart(path + "/generate", {"online": False}, lambda state: bool(state["report"]))
+        review = {"index": 0, "decision": "first_release", "acceptance": "保存后能看到任务",
+                  "report_id": report["report_id"]}
+        self.assertEqual(self.request(path + "/review", review)[0], 200)
+        complete_and_restart(path + "/generate-acceptance", {}, lambda state: bool(state["acceptance_suite"]))
 
     def test_missing_search_key_requires_explicit_offline_choice(self):
         state = self.create()
