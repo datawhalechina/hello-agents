@@ -1,0 +1,30 @@
+{
+  "dataset_size": 12,
+  "prediction_count": 5,
+  "confusion_matrix": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 0,
+    "tn": 7
+  },
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "accuracy": 1.0,
+  "field_completeness": {
+    "instagram_username": 1.0,
+    "followers": 1.0,
+    "niche": 1.0,
+    "email": 0.8
+  },
+  "duplicate_username_rate": 0.0,
+  "email_format_status_counts": {
+    "VALID_FORMAT": 4,
+    "EMPTY": 1
+  },
+  "invalid_nonempty_email_count": 0,
+  "notes": [
+    "Synthetic evaluation only; not a measure of live-platform performance.",
+    "Email format validity does not imply deliverability."
+  ]
+}
