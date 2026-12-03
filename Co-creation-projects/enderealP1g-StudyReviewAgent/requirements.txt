@@ -1,0 +1,2 @@
+hello-agents>=0.2.9
+python-dotenv>=1.0.0
