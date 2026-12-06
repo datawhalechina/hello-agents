@@ -29,6 +29,8 @@
 
 ## 📚 Quick Start
 
+> Many readers who finished Hello-Agents wanted to go further—to understand why agents can act and which research directions are worth exploring next. In May 2026, we released [Agent Learning Hub](https://github.com/datawhalechina/Agent-Learning-Hub), a concise learning roadmap and index of open-source projects. In December 2026, [**How-Agentic: Designing an AI Agent from Scratch**](https://github.com/datawhalechina/how-agentic) was officially open-sourced, taking you from underlying mechanisms to hands-on projects across six popular areas of agent development. We invite you to learn and build alongside AI tools!
+
 ### Online Reading
 **[🌐 International Access](https://datawhalechina.github.io/hello-agents/)** | **[🚀 Domestic Acceleration](https://hello-agents.datawhale.cc)** - No download required, learn anytime, anywhere
 
@@ -124,6 +126,13 @@ If you wish to read locally or contribute content, please refer to the learning 
 &emsp;&emsp;Agents are a rapidly developing field that is extremely dependent on practice. To achieve the best learning effect, we provide all supporting code in the project's `code` folder. We strongly recommend that you **combine theory with practice**. Please be sure to personally run, debug, and even modify every piece of code provided in the project. You are welcome to follow Datawhale and other Agent-related communities at any time. When you encounter problems, you can ask questions in the issue area of this project at any time.
 
 &emsp;&emsp;Now, are you ready to enter the wonderful world of agents? Let's start right away!
+
+## Next Steps
+
+- Video lessons are being released progressively, with more detailed practical sessions that walk through both design decisions and implementation.
+- The HelloAgents framework has been updated to V1.0.1. We will continue improving it with more useful, lightweight tools and features while maintaining compatibility with the learning version.
+- An updated agent learning roadmap was released in May 2026. Explore [Agent Learning Hub](https://github.com/datawhalechina/Agent-Learning-Hub).
+- Thank you for helping us reach 90K Stars! The wait is over: in December 2026, we officially open-sourced our follow-up, [How-Agentic: Designing an AI Agent from Scratch](https://github.com/datawhalechina/how-agentic). It continues our hands-on approach while covering core agent mechanisms and projects across six frontier topics for 2026. Try it out and support the project with a Star!
 
 ## 🤝 How to Contribute
 

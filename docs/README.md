@@ -29,6 +29,8 @@
 
 ## 🌐 在线阅读
 
+> 很多小伙伴在看完 Hello-Agents 后，感觉意犹未尽，想要深入了解智能体为什么能够行动，以及有哪些值得继续探索的研究方向。2026 年 5 月我们发布了 [Agent Learning Hub](https://github.com/datawhalechina/Agent-Learning-Hub) 整理了一份精炼的学习路线与开源项目索引供大家参考。2026 年 12 月，[**How-Agentic：《从零开始设计智能体》**](https://github.com/datawhalechina/how-agentic) 正式开源，带你从底层机制到六大当下热门智能体应用深入实践，欢迎配合 AI 工具边学边做！
+
 **[🌐 国外访问](https://datawhalechina.github.io/hello-agents/)** | **[🚀 国内加速](https://hello-agents.datawhale.cc)**
 
 ### ✨ 你将收获什么？
@@ -121,6 +123,13 @@
 &emsp;&emsp;智能体是一个飞速发展且极度依赖实践的领域。为了获得最佳的学习效果，我们在项目的`code`文件夹内提供了配套的全部代码，强烈建议你<strong>将理论与实践相结合</strong>。请务必亲手运行、调试甚至修改项目里提供的每一份代码。欢迎你随时关注 Datawhale 以及其他 Agent 相关社区，当遇到问题时，你可以随时在本项目的 issue 区提问。
 
 &emsp;&emsp;现在，准备好进入智能体的奇妙世界了吗？让我们即刻启程！
+
+## 下一步规划
+
+- 视频课程陆续放出（将会更加细致，实践课带领大家从设计思路到实施，授人以鱼也授人以渔）
+- HelloAgents框架已经更新V1.0.1版本，将会继续完善，增加更多好用，轻量化的工具和特性，兼容学习版本。
+- 2026年5月更新智能体最新学习路线, [点击](https://github.com/datawhalechina/Agent-Learning-Hub) 查询
+- 感谢大家助力 9W Star！久等了，2026 年 12 月我们正式开源了续作 [How-Agentic：《从零开始设计智能体》](https://github.com/datawhalechina/how-agentic)，在延续实战风格的同时补齐 2026 年智能体核心机制与六大前沿专题项目，欢迎前往体验与 Star 支持！
 
 ## 🤝 如何贡献
 
