@@ -1,0 +1,5 @@
+# 核心依赖（课程框架）
+hello-agents[all]>=0.2.9
+
+# 环境变量加载
+python-dotenv>=1.0.0
