@@ -1,0 +1,6 @@
+﻿instagram_username,instagram_url,avatar_review_status,content_review_status,manual_reasons,review_result,notes
+lena_style_usa,https://example.com/profiles/lena_style_usa,PENDING,PENDING,avatar_review_pending;content_share_review_pending,PENDING,"synthetic profile; manual review: avatar_review_pending, content_share_review_pending"
+mia_outfits,https://example.com/profiles/mia_outfits,PENDING,PENDING,avatar_review_pending;content_share_review_pending,PENDING,"synthetic profile; manual review: avatar_review_pending, content_share_review_pending"
+sophia_linen,https://example.com/profiles/sophia_linen,PENDING,PENDING,avatar_review_pending;content_share_review_pending,PENDING,"synthetic profile; manual review: avatar_review_pending, content_share_review_pending"
+no_email_creator,https://example.com/profiles/no_email_creator,PENDING,PENDING,avatar_review_pending;content_share_review_pending,PENDING,"synthetic profile with missing email; manual review: avatar_review_pending, content_share_review_pending"
+amazon_finds,https://example.com/profiles/amazon_finds,PENDING,PENDING,avatar_review_pending;content_share_review_pending,PENDING,"synthetic profile; manual review: avatar_review_pending, content_share_review_pending"
