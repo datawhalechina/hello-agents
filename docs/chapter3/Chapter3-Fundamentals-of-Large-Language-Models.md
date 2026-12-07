@@ -709,8 +709,10 @@ def merge_vocab(pair, v_in):
     v_out = {}
     bigram = re.escape(' '.join(pair))
     p = re.compile(r'(?<!\S)' + bigram + r'(?!\S)')
+    merged_token = ''.join(pair)
+    # Return the literal token so backslashes are preserved in substitutions.
     for word in v_in:
-        w_out = p.sub(''.join(pair), word)
+        w_out = p.sub(lambda _: merged_token, word)
         v_out[w_out] = v_in[word]
     return v_out
 
