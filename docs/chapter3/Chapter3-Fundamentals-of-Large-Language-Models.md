@@ -517,6 +517,19 @@ If we compare large language models to an extremely capable "brain," then **Prom
 
 When using large models, you often see configurable parameters like `Temperature`. Their essence is to adjust the model's sampling strategy for "probability distribution" to match specific scenario needs. Configuring appropriate parameters can improve Agent performance in specific scenarios.
 
+Note that sampling parameters are not part of the prompt itself: they are decoding-time settings that must be passed as request arguments alongside the prompt when calling the model, rather than written into the prompt text. Writing "please answer with a temperature of 0.2" in the prompt does not change the temperature the model actually uses. For example, with an OpenAI-compatible API, temperature is set like this:
+
+```python
+response = client.chat.completions.create(
+    model="your-model-name",
+    messages=[{"role": "user", "content": "Hello"}],
+    temperature=0.2,  # Sampling parameters are set via API arguments, not in the prompt
+    stream=False
+)
+```
+
+When calling a model locally with Transformers in Section 3.2.3, they can likewise be set through generation arguments such as `model.generate(..., do_sample=True, temperature=0.7, top_p=0.9)`. A complete model invocation can therefore be thought of as "prompt + sampling configuration": the prompt determines *what* the model should do, while the sampling parameters determine *how* it picks tokens from the probability distribution. They are introduced under prompt engineering because the two work together to reliably produce the desired output.
+
 The traditional probability distribution is calculated by the Softmax formula: $p_i = \frac{e^{z_i}}{\sum_{j=1}^k e^{z_j}}$. The essence of sampling parameters is to "readjust" or "truncate" the distribution based on different strategies, thereby changing the next token output by the large model.
 
 `Temperature`: Temperature is a key parameter controlling the "randomness" and "determinism" of model output. Its principle is to introduce a temperature coefficient $T\gt0$, rewriting Softmax as $p_i^{(T)} = \frac{e^{z_i / T}}{\sum_{j=1}^k e^{z_j / T}}$.
