@@ -18,10 +18,10 @@ from game_roles import GameRoles
 from structured_output_cn import (
     DiscussionModelCN,
     get_vote_model_cn,
+    get_werewolf_kill_model_cn,
     WitchActionModelCN,
     get_seer_model_cn,
     get_hunter_model_cn,
-    WerewolfKillModelCN
 )
 from utils_cn import (
     check_winning_cn,
@@ -118,9 +118,27 @@ class ThreeKingdomsWerewolfGame:
         """狼人阶段"""
         if not self.werewolves:
             return None
-            
+
         await self.moderator.announce(f"🐺 狼人请睁眼，选择今晚要击杀的目标...")
-        
+
+        # 狼人只能击杀存活的非狼人玩家
+        wolf_names = [wolf.name for wolf in self.werewolves]
+        valid_targets = [p.name for p in self.alive_players if p.name not in wolf_names]
+        if not valid_targets:
+            print("⚠️ 场上没有可击杀的好人玩家，跳过狼人击杀")
+            return None
+
+        # 私下告知每只狼自己的队友，避免智能体提议击杀或投票淘汰队友
+        for wolf in self.werewolves:
+            teammates = [name for name in wolf_names if name != wolf.name]
+            teammate_text = "、".join(teammates) if teammates else "无（你是唯一的狼人）"
+            await wolf.observe(
+                await self.moderator.announce(
+                    f"你的狼队友是：{teammate_text}。狼人之间不能互相击杀，"
+                    f"也不能在白天投票淘汰队友。"
+                )
+            )
+
         # 狼人讨论
         async with MsgHub(
             self.werewolves,
@@ -133,32 +151,42 @@ class ThreeKingdomsWerewolfGame:
             for _ in range(MAX_DISCUSSION_ROUND):
                 for wolf in self.werewolves:
                     await wolf(structured_model=DiscussionModelCN)
-            
+
             # 投票击杀
             werewolves_hub.set_auto_broadcast(False)
             kill_votes = await fanout_pipeline(
                 self.werewolves,
-                msg=await self.moderator.announce("请选择击杀目标"),
-                structured_model=WerewolfKillModelCN,
+                msg=await self.moderator.announce(
+                    f"请选择击杀目标，候选玩家：{'、'.join(valid_targets)}"
+                ),
+                structured_model=get_werewolf_kill_model_cn(valid_targets),
                 enable_gather=False,
             )
-            
+
             # 统计投票
-            votes = {}
-            for i, vote_msg in enumerate(kill_votes):
-                # 检查vote_msg是否为None或metadata是否存在
-                if vote_msg is not None and hasattr(vote_msg, 'metadata') and vote_msg.metadata is not None:
-                    votes[self.werewolves[i].name] = vote_msg.metadata.get("target")
-                else:
-                    # 如果返回无效,随机选择一个目标
-                    print(f"⚠️ {self.werewolves[i].name} 的击杀投票无效,随机选择目标")
-                    import random
-                    valid_targets = [p.name for p in self.alive_players if p.name not in [w.name for w in self.werewolves]]
-                    votes[self.werewolves[i].name] = random.choice(valid_targets) if valid_targets else None
-            
+            votes = self.collect_kill_votes(kill_votes, valid_targets)
             killed_player, _ = majority_vote_cn(votes)
             return killed_player
-    
+
+    def collect_kill_votes(self, kill_votes: List, valid_targets: List[str]) -> Dict[str, str]:
+        """整理狼人击杀投票，剔除无效目标（包括投票给狼队友的情况）"""
+        votes: Dict[str, str] = {}
+        for i, vote_msg in enumerate(kill_votes):
+            wolf_name = self.werewolves[i].name
+            target = None
+            if vote_msg is not None and getattr(vote_msg, "metadata", None) is not None:
+                target = vote_msg.metadata.get("target")
+
+            if target not in valid_targets:
+                # 模型可能返回候选列表以外的名字（包括狼队友），改用随机合法目标
+                fallback = random.choice(valid_targets)
+                print(f"⚠️ {wolf_name} 的击杀目标 {target!r} 无效（只能是存活的非狼人玩家），改为 {fallback}")
+                target = fallback
+
+            votes[wolf_name] = target
+
+        return votes
+
     async def seer_phase(self):
         """预言家阶段"""
         if not self.seer:
