@@ -113,23 +113,16 @@ class PlanningService:
     def _extract_json_payload(self, text: str) -> Optional[dict[str, Any] | list]:
         """Try to locate and parse a JSON object or array from the text."""
 
-        start = text.find("{")
-        end = text.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            candidate = text[start : end + 1]
+        # Try the outer container first: the object inside [task] is valid
+        # JSON on its own, but it is not a {"tasks": [...]} envelope.
+        spans = [(text.find("{"), text.rfind("}")), (text.find("["), text.rfind("]"))]
+        for start, end in sorted(spans):
+            if start == -1 or end <= start:
+                continue
             try:
-                return json.loads(candidate)
+                return json.loads(text[start : end + 1])
             except json.JSONDecodeError:
-                pass
-
-        start = text.find("[")
-        end = text.rfind("]")
-        if start != -1 and end != -1 and end > start:
-            candidate = text[start : end + 1]
-            try:
-                return json.loads(candidate)
-            except json.JSONDecodeError:
-                return None
+                continue
 
         return None
 
