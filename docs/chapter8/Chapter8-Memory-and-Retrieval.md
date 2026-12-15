@@ -1423,7 +1423,9 @@ def _approx_token_len(text: str) -> int:
     # CJK characters counted as 1 token each
     cjk = sum(1 for ch in text if _is_cjk(ch))
     # Other characters counted by whitespace tokenization
-    non_cjk_tokens = len([t for t in text.split() if t])
+    # (strip CJK first to avoid double-counting mixed Chinese-English text)
+    non_cjk_text = "".join(" " if _is_cjk(ch) else ch for ch in text)
+    non_cjk_tokens = len([t for t in non_cjk_text.split() if t])
     return cjk + non_cjk_tokens
 
 def _is_cjk(ch: str) -> bool:
