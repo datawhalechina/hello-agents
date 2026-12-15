@@ -1157,9 +1157,12 @@ code_agent = MyReflectionAgent(
     custom_prompts=code_prompts
 )
 
-# Test usage
+# Test usage: general prompts for the article, custom code prompts for the function
 result = general_agent.run("Write a short article about the development history of artificial intelligence")
 print(f"Final result: {result}")
+
+code_result = code_agent.run("Write a function that computes the n-th Fibonacci number")
+print(f"Code result: {code_result}")
 ```
 
 ### 7.4.4 PlanAndSolveAgent

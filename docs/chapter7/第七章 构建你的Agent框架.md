@@ -1157,9 +1157,12 @@ code_agent = MyReflectionAgent(
     custom_prompts=code_prompts
 )
 
-# 测试使用
+# 测试使用：通用提示词写文章，自定义代码提示词写函数
 result = general_agent.run("写一篇关于人工智能发展历程的简短文章")
 print(f"最终结果: {result}")
+
+code_result = code_agent.run("编写一个计算斐波那契数列第 n 项的函数")
+print(f"代码结果: {code_result}")
 ```
 
 ### 7.4.4 PlanAndSolveAgent
