@@ -231,7 +231,19 @@ def search(query: str) -> str:
         
         # Intelligent parsing: prioritize finding the most direct answer
         if "answer_box_list" in results:
-            return "\n".join(results["answer_box_list"])
+            # answer_box_list items may be strings or dicts with answer/snippet
+            answers = []
+            for box in results["answer_box_list"]:
+                if isinstance(box, str):
+                    text = box
+                elif isinstance(box, dict):
+                    text = box.get("answer") or box.get("snippet") or ""
+                else:
+                    text = ""
+                if text:
+                    answers.append(text)
+            if answers:
+                return "\n".join(answers)
         if "answer_box" in results and "answer" in results["answer_box"]:
             return results["answer_box"]["answer"]
         if "knowledge_graph" in results and "description" in results["knowledge_graph"]:
