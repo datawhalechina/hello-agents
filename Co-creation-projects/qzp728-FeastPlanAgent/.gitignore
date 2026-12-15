@@ -4,3 +4,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 !outputs/.gitkeep
+
+# Include the project test suite in the course PR despite the root ignore rule.
+!/tests/test_*.py

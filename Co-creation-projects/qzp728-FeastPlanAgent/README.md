@@ -55,11 +55,19 @@ python main.py
 
 成功后会在 `outputs/banquet_plan.md` 生成报告。默认案例是深圳婚宴，但实际报告城市完全由输入 JSON 中的 `city` 和 `regional_preference` 决定。
 
-运行测试：
+运行随项目提交的测试（不需要填写 API Key）：
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+在未创建 `.env`、也未在 shell 中设置高德、Tavily 或 LLM 凭据的全新检出中，可使用深圳样例复验，无需调用外部 API：
+
+```bash
+python main.py --input data/cases/shenzhen_wedding.json --output /tmp/feastplan-shenzhen.md
+```
+
+报告应包含 **21 位宾客、2 桌、¥30,000 总预算**。场地和已有菜单样本来自随项目提交的公开目录；新增菜单证据不足时显示待确认。真实在线检索的配置见下节。
 
 ## 使用真实场地 POI
 

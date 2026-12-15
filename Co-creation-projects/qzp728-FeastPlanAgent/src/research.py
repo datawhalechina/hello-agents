@@ -22,6 +22,9 @@ class BanquetResearchTeam:
 
     def __init__(self, runtime: HelloAgentsToolRuntime) -> None:
         self.runtime = runtime
+
+    def _initialize_agents(self) -> None:
+        """Only require an LLM when there is evidence to review."""
         config = Config(
             trace_enabled=True,
             trace_dir="outputs/traces",
@@ -91,6 +94,12 @@ class BanquetResearchTeam:
         compact_evidence = self._compact_evidence(raw_evidence)
         allowed_urls = self._source_urls(raw_evidence)
         if not allowed_urls:
+            return self._empty_result(raw_evidence), warnings
+
+        try:
+            self._initialize_agents()
+        except Exception:
+            warnings.append("未能初始化多智能体（请检查 LLM 配置），不使用未经审校的网络结论。")
             return self._empty_result(raw_evidence), warnings
 
         try:
