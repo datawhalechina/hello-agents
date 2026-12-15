@@ -12,7 +12,7 @@ Thought: [你的思考过程和下一步计划]
 Action: [你要执行的具体行动]
 
 Action的格式必须是以下之一：
-1. 调用工具：function_name(arg_name="arg_value")
+1. 调用工具：function_name(arg_name="arg_value")，例如：get_weather(city="北京")
 2. 结束任务：Finish[最终答案]
 
 # 重要提示:
