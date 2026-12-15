@@ -1,0 +1,33 @@
+{
+  "hello-agents": "1.0.1",
+  "agent": "SimpleAgent",
+  "mode": "offline",
+  "results": [
+    {
+      "id": "example-01",
+      "original": "sleep quality and academic performance",
+      "pubmed_query": "sleep quality[Title/Abstract] AND academic performance[Title/Abstract]",
+      "concepts": [
+        "sleep quality",
+        "academic performance"
+      ],
+      "mesh_terms": [],
+      "cached": false,
+      "fallback": false
+    },
+    {
+      "id": "example-02",
+      "original": "physical activity and mental health",
+      "pubmed_query": "physical activity[Title/Abstract] AND Mental Health[MeSH Terms]",
+      "concepts": [
+        "physical activity",
+        "mental health"
+      ],
+      "mesh_terms": [
+        "Mental Health"
+      ],
+      "cached": false,
+      "fallback": false
+    }
+  ]
+}

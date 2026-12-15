@@ -1,0 +1,20 @@
+[
+  {
+    "id": "example-01",
+    "query": "sleep quality and academic performance",
+    "offline_response": {
+      "pubmed_query": "sleep quality[Title/Abstract] AND academic performance[Title/Abstract]",
+      "concepts": ["sleep quality", "academic performance"],
+      "mesh_terms": []
+    }
+  },
+  {
+    "id": "example-02",
+    "query": "physical activity and mental health",
+    "offline_response": {
+      "pubmed_query": "physical activity[Title/Abstract] AND Mental Health[MeSH Terms]",
+      "concepts": ["physical activity", "mental health"],
+      "mesh_terms": ["Mental Health"]
+    }
+  }
+]
