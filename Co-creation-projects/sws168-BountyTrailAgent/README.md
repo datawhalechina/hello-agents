@@ -20,7 +20,7 @@ BountyTrailAgent 是一個小型的本機工具型 Agent，追蹤「一項任務
 
 ## 快速開始
 
-需求：Python 3.10 或更新版本。無需安裝第三方套件。
+離線 demo 與互動模式使用 Python 3.10 或更新版本的標準函式庫。
 
 ```bash
 python main.py demo
@@ -39,6 +39,17 @@ python main.py chat
 ```bash
 python main.py --data-dir ./local-data chat
 ```
+
+## HelloAgents 工具示範
+
+使用 Python 3.12 或 3.13，在專案目錄執行：
+
+```bash
+python -m pip install -r requirements.txt
+python helloagents_demo.py
+```
+
+程式將本機提交檢查註冊為 HelloAgents 的 `audit_submission` 工具。`ToolRegistry.execute_tool` 傳入範例任務 ID，工具讀取本機記憶並回傳 `ToolResponse`。第一次核對得到 `ready=True`，修改交付檔後再次呼叫，同一工具會偵測到 SHA-256 已變更並回傳 `ready=False`。執行示範時只會讀寫暫存目錄，不需要 API Key 或模型服務。
 
 ## 一段實際操作
 
@@ -98,4 +109,8 @@ Agent：已記錄平台回執；狀態更新為「審核中」。
 
 本專案位於 `Co-creation-projects/`，採用《從零開始構建智能體》第十六章的畢業設計形式：可執行 Python 程式、完整依賴說明與 README。題目將課程中的工具系統與持久記憶收斂到一個明確的個人流程：核對任務、交付物和提交回執。
 
-章節參考：[第十六章「畢業設計」](https://github.com/datawhalechina/hello-agents/blob/main/docs/chapter16/%E7%AC%AC%E5%8D%81%E5%85%AD%E7%AB%A0%20%E6%AF%95%E4%B8%9A%E8%AE%BE%E8%AE%A1.md)
+章節參考：[第十六章 毕业设计](../../docs/chapter16/第十六章%20毕业设计.md)
+
+## 作者
+
+[sws168](https://github.com/sws168)
