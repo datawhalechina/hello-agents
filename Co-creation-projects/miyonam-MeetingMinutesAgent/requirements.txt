@@ -1,0 +1,8 @@
+# 必须锁 0.2.x：hello-agents 1.x 已移除 NoteTool / MCPServer / MCPClient
+hello-agents[memory,protocols]==0.2.9
+
+# hello_agents.tools 的导入链会导入 evaluation，需要 huggingface_hub
+huggingface_hub>=0.20.0,<1.0.0
+
+# 0.2.9 的 Qdrant 存储使用 SearchRequest；qdrant-client 1.20 已移除该符号
+qdrant-client==1.15.1
