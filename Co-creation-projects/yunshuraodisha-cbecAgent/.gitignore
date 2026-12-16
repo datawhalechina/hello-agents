@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Runtime and user data
+runtime/
+output/
+outputs/
+input/campaigns/*/influencers.xlsx
+input/campaigns/*/influencers.csv
+*.log
+
+# Node / DSH build
+node_modules/
+dsh_bundle/lib/
+dsh_bundle/dist/
+*.tsbuildinfo
+
+# OS
+.DS_Store
+Thumbs.db

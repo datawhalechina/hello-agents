@@ -1,0 +1,26 @@
+country: US
+language: en
+followers_min: 20000
+followers_max_exclusive: 1500000
+niche_keywords:
+  - women's fashion
+  - womenswear
+  - outfit
+  - style
+  - fashion
+avg_reels_views_min: 5000
+sort_priority:
+  - followers
+  - avg_reels_views
+  - avg_comments
+amazon_signal_keywords:
+  - amazon storefront
+  - amazon finds
+  - amzn.to
+retailer_exclusion_keywords:
+  - walmart
+  - zara
+manual_review_fields:
+  - avatar
+  - content_share
+max_extraction_attempts: 3

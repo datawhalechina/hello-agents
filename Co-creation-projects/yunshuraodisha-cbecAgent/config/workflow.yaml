@@ -1,0 +1,9 @@
+default_stage: DISCOVERY
+access_mode: official_api
+target_count: 300
+output_dir: output
+task_state_dir: runtime/task_state
+resume_enabled: true
+generate_reports: true
+csv_encoding: utf-8-sig
+max_concurrent_tasks: 1

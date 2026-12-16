@@ -1,0 +1,71 @@
+{
+  "processed": [
+    "amazon_finds",
+    "lena_style_usa",
+    "mia_outfits",
+    "no_email_creator",
+    "sophia_linen"
+  ],
+  "results": [
+    {
+      "instagram_username": "mia_outfits",
+      "display_name": "Mia Outfits",
+      "email": "mia@example.org",
+      "sender_email": null,
+      "campaign_id": "campaign_001",
+      "subject": "Collaboration opportunity with Aurora Atelier",
+      "email_content": "Hi Mia Outfits,\n\nI’m reaching out from Aurora Atelier about a possible collaboration. We would love to send you Aurora Linen Wrap Dress to review and share styling ideas with our community.\n\nThe product is free, and we would be grateful for one Reel and two photos showing three styling options.\n\nIf this sounds interesting, please let us know and we can share the details. If you would prefer not to receive collaboration emails, just reply and we will not contact you again.\n\nBest regards,\nAurora Atelier\n",
+      "send_status": "DRY_RUN_SUCCESS",
+      "send_time": "2026-12-02T12:06:37.226647Z",
+      "error_reason": null,
+      "dry_run": true
+    },
+    {
+      "instagram_username": "lena_style_usa",
+      "display_name": "Lena Style",
+      "email": "lena@example.com",
+      "sender_email": null,
+      "campaign_id": "campaign_001",
+      "subject": "Collaboration opportunity with Aurora Atelier",
+      "email_content": "Hi Lena Style,\n\nI’m reaching out from Aurora Atelier about a possible collaboration. We would love to send you Aurora Linen Wrap Dress to review and share styling ideas with our community.\n\nThe product is free, and we would be grateful for one Reel and two photos showing three styling options.\n\nIf this sounds interesting, please let us know and we can share the details. If you would prefer not to receive collaboration emails, just reply and we will not contact you again.\n\nBest regards,\nAurora Atelier\n",
+      "send_status": "DRY_RUN_SUCCESS",
+      "send_time": "2026-12-02T12:06:37.235374Z",
+      "error_reason": null,
+      "dry_run": true
+    },
+    {
+      "instagram_username": "amazon_finds",
+      "display_name": "Amazon Finds",
+      "email": "finds@example.com",
+      "sender_email": null,
+      "campaign_id": "campaign_001",
+      "subject": "Collaboration opportunity with Aurora Atelier",
+      "email_content": "Hi Amazon Finds,\n\nI’m reaching out from Aurora Atelier about a possible collaboration. We would love to send you Aurora Linen Wrap Dress to review and share styling ideas with our community.\n\nThe product is free, and we would be grateful for one Reel and two photos showing three styling options.\n\nIf this sounds interesting, please let us know and we can share the details. If you would prefer not to receive collaboration emails, just reply and we will not contact you again.\n\nBest regards,\nAurora Atelier\n",
+      "send_status": "DRY_RUN_SUCCESS",
+      "send_time": "2026-12-02T12:06:37.242292Z",
+      "error_reason": null,
+      "dry_run": true
+    },
+    {
+      "instagram_username": "sophia_linen",
+      "display_name": "Sophia Linen",
+      "email": "sophia@example.com",
+      "sender_email": null,
+      "campaign_id": "campaign_001",
+      "subject": "Collaboration opportunity with Aurora Atelier",
+      "email_content": "Hi Sophia Linen,\n\nI’m reaching out from Aurora Atelier about a possible collaboration. We would love to send you Aurora Linen Wrap Dress to review and share styling ideas with our community.\n\nThe product is free, and we would be grateful for one Reel and two photos showing three styling options.\n\nIf this sounds interesting, please let us know and we can share the details. If you would prefer not to receive collaboration emails, just reply and we will not contact you again.\n\nBest regards,\nAurora Atelier\n",
+      "send_status": "DRY_RUN_SUCCESS",
+      "send_time": "2026-12-02T12:06:37.252653Z",
+      "error_reason": null,
+      "dry_run": true
+    }
+  ],
+  "skipped": [
+    {
+      "instagram_username": "no_email_creator",
+      "email": null,
+      "skip_status": "SKIPPED_INVALID_EMAIL",
+      "reason": "email is empty or not format-valid"
+    }
+  ]
+}

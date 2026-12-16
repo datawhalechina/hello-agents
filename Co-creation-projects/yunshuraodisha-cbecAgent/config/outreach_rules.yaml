@@ -1,0 +1,33 @@
+language: en
+tone: professional
+subject_template: "Collaboration opportunity with {brand_name}"
+body_template: |
+  Hi {display_name},
+
+  I’m reaching out from {brand_name} about a possible collaboration. We would love to send you {product_name} to review and share styling ideas with our community.
+
+  The product is free, and we would be grateful for one Reel and two photos showing three styling options.
+
+  If this sounds interesting, please let us know and we can share the details. If you would prefer not to receive collaboration emails, just reply and we will not contact you again.
+
+  Best regards,
+  {brand_name}
+personalization_fields:
+  - display_name
+  - niche
+  - followers
+free_sample_description: One free product sample for an approved creator.
+content_requirements: One Reel and two photos showing three styling options.
+forbidden_claims:
+  - claims to have viewed a specific post
+  - claims of an existing relationship
+  - invented product results
+  - invented compensation
+suppression_list_path: input/campaigns/campaign_001/suppression.csv
+dry_run: true
+# Dry-run may generate for pending reviews; real sending would require PASS.
+require_manual_review: false
+email:
+  accounts: []
+  allocation_strategy: round_robin
+  dry_run: true
