@@ -27,6 +27,7 @@ import json
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
+from dotenv import load_dotenv
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.evaluation import BFCLDataset, BFCLEvaluator
 
@@ -248,6 +249,8 @@ def show_results(model_name: str, category: str):
 
 def main():
     """主函数"""
+    load_dotenv()
+
     parser = argparse.ArgumentParser(description="BFCL一键评估脚本")
     parser.add_argument("--category", default="simple_python", help="评估类别")
     parser.add_argument("--samples", type=int, default=5, help="样本数量（0表示全部）")

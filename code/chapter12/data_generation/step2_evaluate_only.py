@@ -19,6 +19,7 @@ import json
 import os
 import sys
 from datetime import datetime
+from dotenv import load_dotenv
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.tools import LLMJudgeTool, WinRateTool
 
@@ -267,6 +268,8 @@ def generate_comprehensive_report(
 
 
 def main():
+    load_dotenv()
+
     if len(sys.argv) < 2:
         print("用法: python step2_evaluate_only.py <generated_data_path>")
         print("\n说明:")

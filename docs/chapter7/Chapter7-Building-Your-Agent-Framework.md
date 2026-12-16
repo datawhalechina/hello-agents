@@ -2125,8 +2125,8 @@ Next, we will explore together how to add RAG systems and Memory mechanisms to t
 3. In Section 7.3, we implemented the `Message` class, `Config` class, and `Agent` base class. Please analyze:
 
    - The `Message` class uses `Pydantic`'s `BaseModel` for data validation. What are the advantages of this design in practical applications?
-   - The `Agent` base class defines two methods: `run` and `_execute`, where `run` is the public interface and `_execute` is an abstract method. What is this design pattern called? What are its benefits?
-   - In the `Config` class, we used the singleton pattern. Please explain what the singleton pattern is, why configuration management needs to use the singleton pattern, and what problems would arise if the singleton pattern is not used.
+   - The `Agent` base class defines `run` as an abstract method while providing concrete methods such as `add_message`, `clear_history`, and `get_history`. What are the benefits of this abstract-base-class design? What happens if a subclass does not implement `run`?
+   - The `Config` class is based on Pydantic's `BaseModel` and creates configuration from environment variables via `from_env()`. Why centralize configuration in one class with default values? What problems would arise if configuration were hard-coded across modules?
 
 4. In Section 7.4, we implemented four `Agent` paradigms in a framework manner.
 

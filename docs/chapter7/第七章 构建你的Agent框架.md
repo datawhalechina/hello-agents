@@ -2175,8 +2175,8 @@ async def test_parallel_execution():
 3. 在7.3节中，我们实现了 `Message` 类、`Config` 类和 `Agent` 基类。请分析：
 
    - `Message` 类使用了 `Pydantic` 的 `BaseModel` 进行数据验证。这种设计在实际应用中有哪些优势？
-   - `Agent` 基类定义了 `run` 和 `_execute` 两个方法，其中 `run` 是公开接口，`_execute` 是抽象方法。这种设计模式叫什么？有什么好处？
-   - 在 `Config` 类中，我们使用了单例模式。请解释什么是单例模式，为什么配置管理需要使用单例模式？如果不使用单例会导致什么问题？
+   - `Agent` 基类将 `run` 定义为抽象方法，同时提供了 `add_message`、`clear_history`、`get_history` 等具体方法。这种抽象基类设计有什么好处？如果子类没有实现 `run` 会发生什么？
+   - `Config` 类基于 Pydantic 的 `BaseModel`，并通过 `from_env()` 从环境变量创建配置。为什么要把配置集中到一个类里并提供默认值？如果配置散落在各个模块中硬编码，会带来什么问题？
 
 4. 在7.4节中，我们动手进行了四种 `Agent` 范式的框架化实现。
 

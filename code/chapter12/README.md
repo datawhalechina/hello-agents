@@ -26,6 +26,9 @@
    ```
 
 2. **设置环境变量**：
+
+   可以复制本目录的 `.env.example` 为 `.env` 并填写配置，也可以直接设置环境变量。
+
    ```bash
    # OpenAI API Key（用于GPT-4o）
    export OPENAI_API_KEY="your_openai_api_key"

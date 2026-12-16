@@ -4,12 +4,15 @@ A2A 协议 + HelloAgents SimpleAgent 集成案例
 展示如何将 A2A 协议的 Agent 作为工具集成到 SimpleAgent 中
 """
 
+from dotenv import load_dotenv
 from hello_agents.protocols import A2AServer, A2AClient
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.tools import ToolRegistry, Tool, ToolParameter
 import threading
 import time
 from typing import Dict, Any
+
+load_dotenv()
 
 # ============================================================
 # 1. 创建专业 A2A Agent 服务

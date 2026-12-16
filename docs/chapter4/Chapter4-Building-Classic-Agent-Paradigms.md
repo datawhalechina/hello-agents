@@ -421,7 +421,7 @@ class ReActAgent:
 
             if not response_text:
                 print("Error: LLM failed to return a valid response.")
-                break
+                return None
 
             # ... (Subsequent parsing, execution, integration steps)
 
@@ -470,7 +470,7 @@ The LLM returns plain text, and we need to precisely extract `Thought` and `Acti
 
             if not action:
                 print("Warning: Failed to parse valid Action, process terminated.")
-                break
+                return None
 
             # 4. Execute Action
             if action.startswith("Finish"):
@@ -876,10 +876,13 @@ The inspiration for the Reflection mechanism comes from the human learning proce
 3. **Refinement**: Finally, the agent uses the "first draft" and "feedback" as new context, calls the large language model again, and asks it to revise the first draft based on the feedback content, generating a more complete "revised draft."
 
 As shown in Figure 4.3, this loop can be repeated multiple times until the reflection phase no longer finds new problems or reaches a preset iteration limit. We can formally express this iterative optimization process. Assuming $O_i$ is the output produced by the $i$-th iteration ($O_0$ is the initial output), the reflection model $\pi_{\text{reflect}}$ generates feedback $F_i$ for $O_i$:
+
 $$
 F_i = \pi_{\text{reflect}}(\text{Task}, O_i)
 $$
+
 Subsequently, the refinement model $\pi_{\text{refine}}$ combines the original task, the previous version's output, and feedback to generate a new version's output $O_{i+1}$:
+
 $$
 O_{i+1} = \pi_{\text{refine}}(\text{Task}, O_i, F_i)
 $$

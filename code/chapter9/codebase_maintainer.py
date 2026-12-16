@@ -14,6 +14,7 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime
 import json
 
+from dotenv import load_dotenv
 from hello_agents import HelloAgentsLLM
 from hello_agents.agents import FunctionCallAgent
 from hello_agents.context import ContextBuilder, ContextConfig, ContextPacket
@@ -439,6 +440,8 @@ def main():
     - 不预定义工作流
     - Agent 根据需求灵活探索代码库
     """
+    load_dotenv()
+
     print("=" * 80)
     print("CodebaseMaintainer 演示（Agentic 版本）")
     print("=" * 80 + "\n")
