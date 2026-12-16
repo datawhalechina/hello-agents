@@ -10,10 +10,13 @@ python data_generation/step1_generate_only.py 30 3.0
 """
 
 import sys
+from dotenv import load_dotenv
 from aime_generator import AIMEGenerator
 
 
 def main():
+    load_dotenv()
+
     # 解析命令行参数
     num_problems = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     delay_seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 3.0

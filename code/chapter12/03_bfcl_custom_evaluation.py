@@ -7,8 +7,11 @@
 适合需要自定义评估流程的场景。
 """
 
+from dotenv import load_dotenv
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.evaluation import BFCLDataset, BFCLEvaluator
+
+load_dotenv()
 
 # 1. 创建智能体
 llm = HelloAgentsLLM()

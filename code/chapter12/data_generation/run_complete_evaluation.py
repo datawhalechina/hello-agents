@@ -23,6 +23,7 @@ import json
 import os
 import sys
 from datetime import datetime
+from dotenv import load_dotenv
 from aime_generator import AIMEGenerator
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.tools import LLMJudgeTool, WinRateTool
@@ -289,6 +290,8 @@ def generate_comprehensive_report(
 
 
 def main():
+    load_dotenv()
+
     if len(sys.argv) < 2:
         print("用法: python run_complete_evaluation.py <num_problems> [delay_seconds]")
         print("\n说明:")
