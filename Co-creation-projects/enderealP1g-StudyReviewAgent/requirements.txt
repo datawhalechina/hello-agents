@@ -1,0 +1,3 @@
+hello-agents==0.2.9
+python-dotenv>=1.0.0,<2.0.0
+huggingface-hub>=0.20.0,<1.0.0
