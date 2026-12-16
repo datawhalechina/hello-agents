@@ -7,8 +7,11 @@
 但我们如何知道它的表现如何？这就是为什么需要评估系统。
 """
 
+from dotenv import load_dotenv
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.tools import SearchTool
+
+load_dotenv()
 
 # 创建LLM和智能体
 llm = HelloAgentsLLM()

@@ -2,6 +2,13 @@
 
 In the previous chapter, by writing Python code, we implemented various classic agent workflows from scratch, including ReAct, Plan-and-Solve, and Reflection. This process laid a solid technical foundation for us and gave us a deep understanding of the internal mechanisms of agents. However, for a rapidly developing field, pure code development is not always the most efficient choice, especially in scenarios where ideas need to be quickly validated or non-professional developers want to participate in building.
 
+> **Reader Note (Updated December 7, 2026)**
+>
+> Low-code platforms evolve rapidly, so some screenshots and UI steps in this chapter may differ from the latest releases. Focus on workflow orchestration, tool integration, and knowledge-base setup, and refer to each platform's current documentation when practicing.
+>
+> - **Coze (Mainland China)**: The legacy low-code interface is no longer open to new accounts (see the [official FAQ](https://docs.coze.cn/guides_FAQ), in Chinese), and Coze has announced its rebranding to **TRAE Lite** starting December 11, 2026 (see the [official announcement](https://docs.coze.cn/coze-brand-upgrade-for-personal), in Chinese). Section 5.2 remains useful for understanding the design; if your account cannot follow the legacy steps, you can explore self-hosted [Coze Studio](https://github.com/coze-dev/coze-studio) or practice with another platform in Sections 5.3–5.5.
+> - **Dify, FastGPT, and n8n**: All three remain actively maintained; follow your installed or hosted version for UI and node settings (see the [Dify](https://github.com/langgenius/dify/releases), [FastGPT](https://github.com/labring/FastGPT/releases), and [n8n](https://docs.n8n.io/changelog) release notes).
+
 ## 5.1 The Rise of Platform-Based Construction
 
 As technology matures, we see more and more capabilities being "platformized." Just as website development has evolved from hand-writing HTML/CSS/JS to using website building platforms like WordPress and Wix, agent construction has also ushered in a wave of platformization. This chapter will focus on how to use graphical, modular low-code platforms to quickly and intuitively build, debug, and deploy agent applications, shifting our focus from "implementation details" to "business logic."

@@ -245,7 +245,7 @@ Thought: [Your thinking process and next step plan]
 Action: [The specific action you want to execute]
 
 Action format must be one of the following:
-1. Call a tool: function_name(arg_name="arg_value")
+1. Call a tool: function_name(arg_name="arg_value"), e.g., get_weather(city="Beijing")
 2. Finish task: Finish[final answer]
 
 # Important Notes:

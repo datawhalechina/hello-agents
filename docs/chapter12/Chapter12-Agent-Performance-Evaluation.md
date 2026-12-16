@@ -15,8 +15,11 @@ This chapter will add a **Performance Evaluation System** to HelloAgents. We wil
 We now have SimpleAgent, which already possesses powerful reasoning and tool invocation capabilities. Let's look at a typical usage scenario:
 
 ```python
+from dotenv import load_dotenv
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.tools import SearchTool
+
+load_dotenv()
 
 # Create LLM and agent
 llm = HelloAgentsLLM()

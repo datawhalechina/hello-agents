@@ -18,8 +18,11 @@ import json
 # 添加HelloAgents路径
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "HelloAgents"))
 
+from dotenv import load_dotenv
 from hello_agents import HelloAgentsLLM
 from hello_agents.evaluation import WinRateEvaluator, AIDataset
+
+load_dotenv()
 
 # 1. 准备生成的题目数据
 generated_problems = [

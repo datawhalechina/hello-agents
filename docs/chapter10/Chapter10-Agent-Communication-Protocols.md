@@ -13,13 +13,17 @@ Through this chapter's learning, you will master the design philosophy and pract
 Recall the ReAct agent we built in Chapter 7, which already possesses powerful reasoning and tool invocation capabilities. Let's look at a typical usage scenario:
 
 ```python
-from hello_agents import ReActAgent, HelloAgentsLLM
+from dotenv import load_dotenv
+from hello_agents import ReActAgent, HelloAgentsLLM, ToolRegistry
 from hello_agents.tools import CalculatorTool, SearchTool
 
+load_dotenv()
+
 llm = HelloAgentsLLM()
-agent = ReActAgent(name="AI Assistant", llm=llm)
-agent.add_tool(CalculatorTool())
-agent.add_tool(SearchTool())
+tools = ToolRegistry()
+tools.register_tool(CalculatorTool())
+tools.register_tool(SearchTool())
+agent = ReActAgent(name="AI Assistant", llm=llm, tool_registry=tools)
 
 # Agent can complete tasks independently
 response = agent.run("Search for the latest AI news and calculate the total market value of related companies")
@@ -900,7 +904,7 @@ from hello_agents.tools import MCPTool
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
-load_dotenv(dotenv_path="../HelloAgents/.env")
+load_dotenv()
 
 print("="*70)
 print("Multi-Agent Collaborative Intelligent Document Assistant")
