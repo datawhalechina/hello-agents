@@ -538,3 +538,68 @@ class ClinicalTriageAgent:
             trace=trace,
             guardrail_notes=guardrail_notes,
         )
+
+
+def create_hello_agents_triage_agent(
+    triage_engine: ClinicalTriageAgent | None = None,
+) -> Any:
+    """Wrap ClinicalTriageAgent inside a HelloAgents SimpleAgent + ToolRegistry."""
+    from hello_agents import HelloAgentsLLM, SimpleAgent, ToolRegistry
+    from hello_agents.tools import Tool, ToolParameter
+
+    engine = triage_engine or ClinicalTriageAgent()
+
+    class ClinicalTriageTool(Tool):
+        """Read-only clinical triage tool backed by guardrailed ReAct engine."""
+
+        def __init__(self) -> None:
+            super().__init__(
+                name="clinical_triage",
+                description="根据患者主诉、年龄与性别执行红旗拦截、否定词提取及科室推荐",
+            )
+
+        def run(self, parameters: dict[str, Any]) -> str:
+            profile = PatientProfile(
+                patient_id=int(parameters.get("patient_id", 1001)),
+                name=str(parameters.get("name", "门诊患者")),
+                gender=str(parameters.get("gender", "M")),
+                age=int(parameters.get("age", 30)),
+            )
+            decision = engine.triage(str(parameters.get("user_text", "")), profile)
+            return json.dumps(decision.to_dict(), ensure_ascii=False, indent=2)
+
+        def get_parameters(self) -> list[ToolParameter]:
+            return [
+                ToolParameter(
+                    name="user_text",
+                    type="string",
+                    description="患者主诉症状描述",
+                    required=True,
+                ),
+                ToolParameter(
+                    name="age",
+                    type="integer",
+                    description="患者年龄（岁）",
+                    required=True,
+                ),
+                ToolParameter(
+                    name="gender",
+                    type="string",
+                    description="患者性别（M 或 F）",
+                    required=False,
+                ),
+            ]
+
+    registry = ToolRegistry()
+    registry.register_tool(ClinicalTriageTool())
+
+    return SimpleAgent(
+        name="ClinicalTriageAssistant",
+        llm=HelloAgentsLLM(),
+        system_prompt=(
+            "你是门诊智能导诊助手。遇到症状分诊请求时，必须调用 clinical_triage 工具，"
+            "并严格依据工具返回的科室、红旗状态与安全建议向患者说明，不得编造诊断结论。"
+        ),
+        tool_registry=registry,
+    )
+

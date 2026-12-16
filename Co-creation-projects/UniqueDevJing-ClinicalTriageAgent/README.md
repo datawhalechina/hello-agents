@@ -23,10 +23,11 @@
 
 ## 🛠️ 技术栈
 
-- **智能体范式**：ReAct（Reasoning + Acting）多轮工具调用
+- **HelloAgents 框架**：`hello-agents>=0.2.7`（`SimpleAgent`、`HelloAgentsLLM`、`ToolRegistry`、`Tool`、`ToolParameter`）
+- **智能体范式**：ReAct（Reasoning + Acting）多轮只读工具调用
 - **语言与运行环境**：Python 3.10+、Jupyter Notebook (`main.ipynb`)
-- **大模型接入**：`openai` SDK（支持任意 OpenAI 兼容接口；未配置 `OPENAI_API_KEY` 时自动降级为本地确定性 ReAct 演示引擎）
-- **测试验证**：`pytest`
+- **离线演示兜底**：未配置 `LLM_API_KEY` / `OPENAI_API_KEY` 时自动启用本地确定性 ReAct 引擎
+- **测试验证**：`pytest` / `verify_triage_agent.py`
 
 ## 🚀 快速开始
 
@@ -44,14 +45,16 @@ pip install -r requirements.txt
 
 ```bash
 cp .env.example .env
-# 若暂不配置 OPENAI_API_KEY，系统将自动以离线确定性模式运行全部示例
+# 配置 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL_ID 后可运行 HelloAgents SimpleAgent 在线示例；
+# 若暂不配置 API Key，场景 1~4 与校验测试仍可在离线确定性模式下完整运行。
 ```
 
 ### 运行项目
 
 ```bash
-# 1. 运行自动化单元测试
-pytest -v
+# 1. 运行自动化校验测试（任选其一）
+pytest verify_triage_agent.py -v
+python verify_triage_agent.py
 
 # 2. 启动 Jupyter Notebook 交互式体验
 jupyter lab
@@ -59,6 +62,8 @@ jupyter lab
 ```
 
 ## 📖 使用示例
+
+### 方式一：离线确定性分诊引擎（无需 API Key）
 
 ```python
 from triage_agent import ClinicalTriageAgent, PatientProfile
@@ -71,6 +76,16 @@ result = agent.triage(
     profile=profile,
 )
 print(result.to_dict())
+```
+
+### 方式二：接入 `HelloAgents` 框架（`SimpleAgent` + `ToolRegistry`）
+
+```python
+from triage_agent import create_hello_agents_triage_agent
+
+ha_agent = create_hello_agents_triage_agent()
+reply = ha_agent.run("我今年32岁男性，没有胸痛，但咳嗽、低热三天，应该挂什么科？")
+print(reply)
 ```
 
 输出核心字段示例：
