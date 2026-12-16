@@ -24,6 +24,7 @@ def run_pipeline(
     llm=None,
     max_chars: int = 3000,
     max_tokens: int = 300,
+    enable_memory_tool: bool = False,
 ) -> dict:
     """跑完整会议纪要流程，返回结果字典。"""
     text = load_transcript(transcript_path)
@@ -31,7 +32,10 @@ def run_pipeline(
     meta_info = extract_meeting_meta(text)
     meeting_id = hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
 
-    memory = MeetingMemory(Path(notes_workspace) / "meeting_memory.json")
+    memory = MeetingMemory(
+        Path(notes_workspace) / "meeting_memory.json",
+        enable_tool=enable_memory_tool,
+    )
     previous = memory.recall(title, limit=1)
 
     compressed = compress_transcript(text, max_chars=max_chars, max_tokens=max_tokens)
@@ -57,9 +61,10 @@ def run_pipeline(
         minutes += "\n\n" + render_carryover(carryover)
     if previous:
         prev = previous[0]
+        prev_label = prev.get("title") or prev["meeting_id"]
         minutes += (
             "\n\n## 相关历史会议\n\n"
-            f"- {prev['meeting_id']}：{prev['summary']}"
+            f"- {prev_label}：{prev['summary']}"
         )
 
     review = ReviewerAgent(llm=llm).review(minutes, transcript=text)
@@ -83,7 +88,7 @@ def run_pipeline(
     summary = "；".join(
         f"{topic['title']}：{'、'.join(topic['decisions'])}" for topic in topics
     )[:300]
-    memory.remember(title, summary)
+    memory.remember(meeting_id, summary, title=title)
 
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)

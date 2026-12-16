@@ -23,10 +23,11 @@
 
 ## 🛠️ 技术栈
 
-- Python 3.10+，hello-agents 0.2.9（`hello-agents[all]`），python-dotenv
+- Python 3.10+，hello-agents 0.2.9（`hello-agents[memory,protocols]`，锁定 0.2.x）
+- 依赖锁定说明：1.x 已移除 NoteTool / MCPServer / MCPClient，必须用 0.2.x；`qdrant-client==1.15.1`（0.2.9 依赖已被 1.20 移除的 `SearchRequest`）；`huggingface_hub<1.0.0`（tools 导入 evaluation 需要）；fastmcp、python-dotenv 随 hello-agents 自动安装
 - 第 4 章：Plan-and-Solve、Reflection
 - 第 7 章：HelloAgentsLLM、SimpleAgent
-- 第 8 章：MemoryTool（可选接入；默认本地 JSON 记忆）
+- 第 8 章：MemoryTool（可选：`python main.py --use-memory-tool` 启用；默认本地 JSON 记忆）
 - 第 9 章：ContextBuilder（GSSC）、NoteTool
 - 第 10.1 / 10.2 / 10.5 章：MCP 设计理念、MCPClient（`mcp_client_demo.py`）、自定义 MCP server
 
@@ -61,6 +62,14 @@ python main.py
 - `outputs/minutes.md`：会议纪要 + 审核结果
 - `data/action_items.json`：结构化行动项
 - `notes/`：NoteTool 纪要笔记
+
+### 可选：启用 MemoryTool（Qdrant）
+
+```bash
+python main.py --use-memory-tool
+# 需要 .env 配置 QDRANT_URL / QDRANT_API_KEY / EMBED_*
+# 未启用时使用本地 JSON 记忆
+```
 
 ### 可选：MCP server / 客户端示例
 
@@ -103,7 +112,7 @@ $ python main.py
 ## 🎯 项目亮点
 
 - 两阶段审核：提取阶段产出纪要，审核阶段用 SimpleAgent 对照原始转写检查遗漏/格式/缺失字段；格式非法时明确「审核失败」。
-- 行动项完整闭环：抽取 → 规范化 → 持久化 → 查询/更新 → 下次会议未完成项提醒；同一会议重试覆盖旧记录，不会重复写入。
+- 行动项完整闭环：抽取 → 规范化 → 持久化 → 查询/更新 → 下次会议未完成项提醒；同一会议重试覆盖旧记录（行动项、NoteTool 笔记、会议记忆），不会重复写入。
 - 长文本可用：ContextBuilder 的 Gather-Select-Structure-Compress 保留关键决议。
 - 课程内容落地：Plan-and-Solve、SimpleAgent、MemoryTool（可选）、ContextBuilder/NoteTool、自定义 MCP server 与 MCPClient 示例都在代码中实际使用。
 - 会议元信息来自原文：日期与参会人从转写中提取，而不是用运行时间代替。
@@ -114,10 +123,10 @@ $ python main.py
 
 - 端到端一次运行约 20–40 秒（取决于 LLM 响应速度）。
 - 会议元信息：日期 `2025-12-28`、参会人 5 人，均来自原始转写。
-- 长文本压缩：997 字 → 182 字，销售目标/预算/不扩编等关键决议全部保留。
+- 长文本压缩：默认 `--max-chars 3000` 下示例（997 字）不触发；用 `--max-chars 800 --max-tokens 200` 实测 997 字 → 182 字，销售目标/预算/不扩编等关键决议全部保留。
 - 行动项抽取：6 条，负责人和截止日期与原转写一致；缺失字段标「待确认」。
 - 审核 Agent 对照原文，能指出「技术分享缺截止」「状态未定义」等问题；非法审核格式会返回「审核失败」。
-- 同一会议重复运行不会重复写入行动项（按 meeting_id 覆盖）。
+- 同一会议重复运行不会重复写入行动项（按 meeting_id 覆盖）；NoteTool 笔记与会议记忆也按同一会议覆盖。
 
 ## 🔮 未来计划
 
@@ -136,7 +145,7 @@ MIT License
 
 ## 👤 作者
 
-- GitHub: [@nanming](https://github.com/nanming)
+- GitHub: [@miyonam](https://github.com/miyonam)
 
 ## 🙏 致谢
 

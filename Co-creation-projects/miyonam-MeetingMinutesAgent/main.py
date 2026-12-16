@@ -5,6 +5,7 @@
 用法：
     python main.py
     python main.py --transcript data/sample_meeting.md --output outputs/minutes.md
+    python main.py --use-memory-tool   # 可选：启用 MemoryTool/Qdrant
 """
 
 import argparse
@@ -18,7 +19,7 @@ sys.path.insert(0, str(BASE / "src"))
 
 
 def main() -> int:
-    # 先加载项目内 .env，再尝试上级目录（harness 开发时根 .env 在上一级）
+    # 先加载项目内 .env，再兼容上级目录的 .env
     load_dotenv(BASE / ".env")
     load_dotenv(BASE.parent / ".env")
 
@@ -35,18 +36,28 @@ def main() -> int:
     )
     parser.add_argument("--max-chars", type=int, default=3000)
     parser.add_argument("--max-tokens", type=int, default=300)
+    parser.add_argument(
+        "--use-memory-tool",
+        action="store_true",
+        help="启用 MemoryTool/Qdrant（可选，需配置 Qdrant 与嵌入模型）",
+    )
     args = parser.parse_args()
 
     from meeting_minutes.pipeline import run_pipeline
 
-    result = run_pipeline(
-        args.transcript,
-        args.store,
-        args.notes,
-        args.output,
-        max_chars=args.max_chars,
-        max_tokens=args.max_tokens,
-    )
+    try:
+        result = run_pipeline(
+            args.transcript,
+            args.store,
+            args.notes,
+            args.output,
+            max_chars=args.max_chars,
+            max_tokens=args.max_tokens,
+            enable_memory_tool=args.use_memory_tool,
+        )
+    except RuntimeError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 1
 
     issues = "；".join(result["review"]["issues"])
     print(f"✅ 纪要已生成：{result['output_path']}")

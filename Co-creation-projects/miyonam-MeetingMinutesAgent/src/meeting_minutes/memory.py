@@ -49,10 +49,19 @@ class MeetingMemory:
             json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8"
         )
 
-    def remember(self, meeting_id: str, summary: str) -> None:
-        """持久化会议摘要，并写入 MemoryTool（episodic）。"""
-        items = self._load()
-        items.append({"meeting_id": meeting_id, "summary": summary})
+    def remember(self, meeting_id: str, summary: str, title: str | None = None) -> None:
+        """持久化会议摘要（同一 meeting_id 覆盖旧记录），并写入 MemoryTool（episodic）。"""
+        items = [
+            item for item in self._load()
+            if item.get("meeting_id") != meeting_id
+        ]
+        items.append(
+            {
+                "meeting_id": meeting_id,
+                "title": title or meeting_id,
+                "summary": summary,
+            }
+        )
         self._save(items)
 
         if self._tool is not None:

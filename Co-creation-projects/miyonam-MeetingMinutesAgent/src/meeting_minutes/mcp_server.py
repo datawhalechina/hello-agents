@@ -8,7 +8,7 @@
 客户端可用 `hello_agents.protocols.MCPClient` 连接本 server（第 10.2 章）。
 
 运行方式：
-    python harness/src/meeting_minutes/mcp_server.py
+    python src/meeting_minutes/mcp_server.py
 """
 
 import json
@@ -16,7 +16,7 @@ import os
 import sys
 from pathlib import Path
 
-# 直接作为脚本运行时，把 harness/src 加入 sys.path
+# 直接作为脚本运行时，把 src 加入 sys.path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
