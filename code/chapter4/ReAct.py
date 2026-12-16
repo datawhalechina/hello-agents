@@ -45,11 +45,11 @@ class ReActAgent:
             messages = [{"role": "user", "content": prompt}]
             response_text = self.llm_client.think(messages=messages)
             if not response_text:
-                print("错误：LLM未能返回有效响应。"); break
+                print("错误：LLM未能返回有效响应。"); return None
 
             thought, action = self._parse_output(response_text)
             if thought: print(f"🤔 思考: {thought}")
-            if not action: print("警告：未能解析出有效的Action，流程终止。"); break
+            if not action: print("警告：未能解析出有效的Action，流程终止。"); return None
             
             if action.startswith("Finish"):
                 # 如果是Finish指令，提取最终答案并结束
@@ -69,8 +69,7 @@ class ReActAgent:
             self.history.append(f"Action: {action}")
             self.history.append(f"Observation: {observation}")
 
-        else:
-            print("已达到最大步数，流程终止。")
+        print("已达到最大步数，流程终止。")
         return None
 
     def _parse_output(self, text: str):
