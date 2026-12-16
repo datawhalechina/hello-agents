@@ -10,16 +10,16 @@
 
 ## ✨ 核心功能
 
-- [x] 读取会议转写，识别会议主题、日期与参会人
-- [x] Plan-and-Solve 把转写拆成议题/讨论/决议
-- [x] 生成 Markdown 纪要（议题摘要、决议、行动项表）
-- [x] 行动项保存、按负责人/状态查询、状态更新
-- [x] 第二次运行提醒上次未完成的行动项（排除当前会议）
-- [x] 超长转写用 ContextBuilder（GSSC）压缩，保留关键决议
-- [x] 两阶段审核：提取（Plan-and-Solve + LLM）→ 审核（SimpleAgent，对照原始转写）
-- [x] 审核格式非法时返回「审核失败」，不会误判为通过
-- [x] NoteTool 保存纪要笔记，供跨会话查看
-- [x] 自定义 MCP server + MCPClient 客户端示例
+- [X] 读取会议转写，识别会议主题、日期与参会人
+- [X] Plan-and-Solve 把转写拆成议题/讨论/决议
+- [X] 生成 Markdown 纪要（议题摘要、决议、行动项表）
+- [X] 行动项保存、按负责人/状态查询、状态更新
+- [X] 第二次运行提醒上次未完成的行动项（排除当前会议）
+- [X] 超长转写用 ContextBuilder（GSSC）压缩，保留关键决议
+- [X] 两阶段审核：提取（Plan-and-Solve + LLM）→ 审核（SimpleAgent，对照原始转写）
+- [X] 审核格式非法时返回「审核失败」，不会误判为通过
+- [X] NoteTool 保存纪要笔记，供跨会话查看
+- [X] 自定义 MCP server + MCPClient 客户端示例
 
 ## 🛠️ 技术栈
 
@@ -138,10 +138,6 @@ $ python main.py
 ## 🤝 贡献指南
 
 欢迎提出 Issue 和 Pull Request。
-
-## 📄 许可证
-
-MIT License
 
 ## 👤 作者
 
