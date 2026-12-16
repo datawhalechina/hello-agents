@@ -11,6 +11,7 @@ import random
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from tqdm import tqdm
+from dotenv import load_dotenv
 from hello_agents import SimpleAgent
 from hello_agents import HelloAgentsLLM
 from datasets import load_dataset
@@ -451,6 +452,8 @@ Important Notes:
 
 
 if __name__ == "__main__":
+    load_dotenv()
+
     # 创建生成器
     generator = AIMEGenerator()
     
