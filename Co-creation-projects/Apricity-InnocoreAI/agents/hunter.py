@@ -8,7 +8,7 @@ import aiohttp
 import feedparser
 import re
 from typing import Dict, List, Optional, Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 from urllib.parse import urljoin, quote
@@ -102,11 +102,12 @@ class HunterAgent(BaseAgent):
         query = " OR ".join(query_parts)
         
         # 添加时间过滤
-        date_filter = ""
         if days_back > 0:
-            start_date = (datetime.now() - timedelta(days=days_back)).strftime("%Y%m%d")
-            date_filter = f"submittedDate:[{start_filter}0000 TO {datetime.now().strftime('%Y%m%d')}2359]"
-        
+            now = datetime.now(timezone.utc)
+            start_date = now - timedelta(days=days_back)
+            date_filter = f"submittedDate:[{start_date:%Y%m%d}0000 TO {now:%Y%m%d}2359]"
+            query = f"({query}) AND {date_filter}"
+
         params = {
             "search_query": query,
             "start": 0,
