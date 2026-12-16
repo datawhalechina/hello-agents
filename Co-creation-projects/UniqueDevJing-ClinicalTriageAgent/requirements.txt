@@ -1,0 +1,5 @@
+hello-agents>=0.2.7
+openai>=1.0.0
+python-dotenv>=1.0.0
+jupyter>=1.0.0
+pytest>=8.0.0
