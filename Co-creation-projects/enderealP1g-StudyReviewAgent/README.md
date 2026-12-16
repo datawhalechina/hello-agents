@@ -37,7 +37,7 @@ flowchart LR
 
 ## 技术栈
 
-- **框架**：`hello-agents >= 0.2.9`（`HelloAgentsLLM`、`SimpleAgent`、`Tool`、`ContextBuilder`、`NoteTool`）
+- **框架**：`hello-agents == 0.2.9`（`HelloAgentsLLM`、`SimpleAgent`、`Tool`、`ContextBuilder`、`NoteTool`）
 - **范式**：多智能体流水线协作 + Reflection 反思核验 + 上下文工程（GSSC）
 - **模型兼容**：任意 OpenAI 兼容接口（实测使用 ModelScope `Qwen/Qwen3.5-27B`）
 
