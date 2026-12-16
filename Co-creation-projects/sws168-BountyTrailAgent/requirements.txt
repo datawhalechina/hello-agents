@@ -1,0 +1,2 @@
+# helloagents_demo.py（Python 3.12 或 3.13）
+hello-agents==1.0.1
