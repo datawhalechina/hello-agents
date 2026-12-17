@@ -504,6 +504,15 @@ async def werewolf_phase(self, round_num: int):
     if not self.werewolves:
         return None
 
+    # Privately tell each werewolf who its teammates are, so no agent proposes
+    # killing or voting out a teammate
+    wolf_names = [wolf.name for wolf in self.werewolves]
+    for wolf in self.werewolves:
+        teammates = [name for name in wolf_names if name != wolf.name]
+        await wolf.observe(
+            await self.moderator.announce(f"Your werewolf teammates: {', '.join(teammates)}")
+        )
+
     # Establish werewolf-exclusive communication channel through message center
     async with MsgHub(
         self.werewolves,
@@ -518,14 +527,18 @@ async def werewolf_phase(self, round_num: int):
                 await wolf(structured_model=DiscussionModelCN)
 
         # Voting phase: collect and count werewolves' kill decisions
+        # (only surviving non-werewolf players are candidates)
         werewolves_hub.set_auto_broadcast(False)
+        valid_targets = [p.name for p in self.alive_players if p.name not in wolf_names]
         kill_votes = await fanout_pipeline(
             self.werewolves,
             msg=await self.moderator.announce("Please choose kill target"),
-            structured_model=WerewolfKillModelCN,
+            structured_model=get_werewolf_kill_model_cn(valid_targets),
             enable_gather=False,
         )
 ```
+
+`wolf.observe(...)` is a point-to-point message: only that werewolf receives the teammate list, no other player sees it. The kill candidates exclude werewolf teammates, and `get_werewolf_kill_model_cn` constrains the target with a `Literal`, so a model that tries to pick a teammate is rejected by the structured output.
 
 The advantage of this design is that game logic is clearly expressed as "in a specific context, what mode of message exchange to conduct," rather than a series of rigid state transitions. Day discussion (full broadcast), seer verification (point-to-point request), and other phases all follow the same design paradigm.
 

@@ -103,19 +103,29 @@ def get_hunter_model_cn(agents: list[AgentBase]) -> type[BaseModel]:
     return HunterModelCN
 
 
-class WerewolfKillModelCN(BaseModel):
-    """中文版狼人击杀模型"""
-    
-    target: str = Field(
-        description="要击杀的玩家姓名",
-    )
-    kill_strategy: str = Field(
-        description="击杀策略说明",
-    )
-    team_coordination: Optional[str] = Field(
-        description="与狼队友的配合计划",
-        default=None
-    )
+def get_werewolf_kill_model_cn(targets: list[str]) -> type[BaseModel]:
+    """获取中文版狼人击杀模型
+
+    击杀目标只能是存活的非狼人玩家，狼人不能在夜晚误杀自己的队友。
+    """
+    if not targets:
+        raise ValueError("狼人击杀候选列表为空：场上没有可击杀的好人玩家")
+
+    class WerewolfKillModelCN(BaseModel):
+        """中文版狼人击杀模型"""
+
+        target: Literal[tuple(targets)] = Field(
+            description="要击杀的玩家姓名（只能从候选列表中选择，不能是狼队友）",
+        )
+        kill_strategy: str = Field(
+            description="击杀策略说明",
+        )
+        team_coordination: Optional[str] = Field(
+            description="与狼队友的配合计划",
+            default=None
+        )
+
+    return WerewolfKillModelCN
 
 
 class GameAnalysisModelCN(BaseModel):
