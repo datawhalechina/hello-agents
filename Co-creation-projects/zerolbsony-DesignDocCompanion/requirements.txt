@@ -1,0 +1,4 @@
+hello-agents>=0.2.9,<0.3.0
+# HelloAgents 0.2.9 imports this evaluation dependency when loading SimpleAgent.
+huggingface-hub>=0.20.0,<1.0.0
+python-dotenv>=1.0.0
