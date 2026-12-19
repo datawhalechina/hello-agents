@@ -517,7 +517,28 @@ By appending `Observation` to `self.history`, the agent can "see" the results of
 
 (6) Running Instance and Analysis
 
-Combining all the above parts, we get the complete `ReActAgent` class. The complete code running instance can be found in the `code` folder of this book's accompanying code repository.
+Combining all the above parts, we get the complete `ReActAgent` class. It still needs an entry point to finish the assembly and run it — wiring the LLM client, the tool executor, and the agent together:
+
+```python
+# --- Agent assembly and run (see code/chapter4/ReAct.py) ---
+if __name__ == '__main__':
+    # 1. Initialize the LLM client
+    llm = HelloAgentsLLM()
+
+    # 2. Initialize the tool executor and register the search tool
+    tool_executor = ToolExecutor()
+    search_desc = "A web search engine. Use this tool when you need to answer questions about current events, facts, and information not found in your knowledge base."
+    tool_executor.registerTool("Search", search_desc, search)
+
+    # 3. Assemble the ReAct agent
+    agent = ReActAgent(llm_client=llm, tool_executor=tool_executor)
+
+    # 4. Ask a question and run
+    question = "Which is Huawei's latest phone model? What are its main selling points?"
+    agent.run(question)
+```
+
+Before running, make sure `LLM_API_KEY`, `LLM_MODEL_ID`, and `LLM_BASE_URL` are configured in the `.env` file at the project root (the search tool also needs `SERPAPI_API_KEY`). The complete module (including the imports and the `REACT_PROMPT_TEMPLATE` definition) lives at `code/chapter4/ReAct.py` in this book's accompanying code repository.
 
 Below is a real running record:
 
