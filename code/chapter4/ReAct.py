@@ -33,12 +33,13 @@ class ReActAgent:
     def run(self, question: str):
         self.history = []
         current_step = 0
+        # 本例在运行前注册工具，循环中只需更新历史记录。
+        tools_desc = self.tool_executor.getAvailableTools()
 
         while current_step < self.max_steps:
             current_step += 1
             print(f"\n--- 第 {current_step} 步 ---")
 
-            tools_desc = self.tool_executor.getAvailableTools()
             history_str = "\n".join(self.history)
             prompt = REACT_PROMPT_TEMPLATE.format(tools=tools_desc, question=question, history=history_str)
 
