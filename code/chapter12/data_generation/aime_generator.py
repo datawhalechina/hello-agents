@@ -217,11 +217,12 @@ Important Notes:
             raise ValueError("缺少必需字段: problem 或 answer")
 
         # 验证答案范围
-        answer = int(problem_data.get("answer", 0))
-        if not (0 <= answer <= 999):
-            print(f"⚠️ 答案超出范围: {answer}，调整为0-999范围内")
-            answer = max(0, min(999, answer))
-            problem_data["answer"] = answer
+        answer = problem_data["answer"]
+        if isinstance(answer, str) and answer.strip().isdecimal():
+            answer = int(answer)
+        if type(answer) is not int or not 0 <= answer <= 999:
+            raise ValueError(f"AIME答案必须是0到999之间的整数: {answer!r}")
+        problem_data["answer"] = answer
 
         # 确保有默认值
         problem_data.setdefault("solution", "No solution provided")
