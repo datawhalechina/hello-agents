@@ -419,7 +419,7 @@ In each encoder and decoder layer of Transformer, all submodules (such as multi-
 This operation consists of two parts:
 
 - **Residual Connection (Add)**: This operation directly adds the submodule's input `x` to the submodule's output `Sublayer(x)`. This structure solves the **Vanishing Gradients** problem in deep neural networks. During backpropagation, gradients can bypass the submodule and propagate forward directly, ensuring that even if the network has many layers, the model can be effectively trained. Its formula can be expressed as: $\text{Output} = x + \text{Sublayer}(x)$.
-- **Layer Normalization (Norm)**: This operation normalizes all features of a single sample, making its mean 0 and variance 1. This solves the **Internal Covariate Shift** problem during model training, keeping the input distribution of each layer stable, thereby accelerating model convergence and improving training stability.
+- **Layer Normalization (Norm)**: For an input of shape `(batch, sequence_length, d_model)`, `nn.LayerNorm(d_model)` computes the mean and variance across the last dimension separately for each token. It subtracts the mean, divides by the square root of the variance plus a small constant, then applies a learned scale and bias per feature. This helps stabilize training without relying on other examples in the batch. The learned transformation means the final output need not have zero mean or unit variance. See [Understanding and Improving Layer Normalization](https://arxiv.org/abs/1911.07013) for a discussion of its effects on gradients.
 
 **3.1.2.5 Positional Encoding**
 
