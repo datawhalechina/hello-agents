@@ -8,8 +8,9 @@ import httpx
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
-# 显式定位 .env，避免从别的目录启动时找不到
-load_dotenv(dotenv_path=Path(__file__).resolve().parents[3] / ".env")
+# 显式定位项目根目录的 .env，避免从别的目录启动时找不到
+# 路径层级：news_tools -> NewsSentimentAgent -> agent -> src -> 项目根目录（parents[4]）
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[4] / ".env")
 
 # 强行清空系统代理，防止请求被劫持挂起（必须在创建 client 前）
 os.environ["HTTP_PROXY"] = ""

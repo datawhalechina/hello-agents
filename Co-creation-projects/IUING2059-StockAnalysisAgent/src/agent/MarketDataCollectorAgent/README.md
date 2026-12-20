@@ -24,9 +24,9 @@ MarketDataCollectorAgent/
 ├── schemas.py                  # Pydantic 数据模型
 ├── agents/
 │   ├── __init__.py
-│   ├── stock_data_agent.py     # StockDataAgent 核心类
-│   ├── stock_data_tool.py      # 封装为 LangChain Tool
-│   └── main_agent.py           # 主 Agent 构建
+│   ├── stock_data_agent.py     # StockDataAgent 核心类（主流程使用）
+│   ├── stock_data_tool.py      # 早期演示：封装为 LangChain Tool（可选，延迟导入）
+│   └── main_agent.py           # 早期演示：LangGraph 主 Agent 构建（可选，延迟导入）
 └── stock_tools/
     ├── __init__.py             # StockDataTool + fetch 函数导出
     ├── _common.py              # 重试 Session / 超时 / 交易状态
@@ -49,20 +49,26 @@ MarketDataCollectorAgent/
 
 ## 安装
 
-Python ≥ 3.10
+Python 3.10+（实测 Python 3.12）。请在**项目根目录**（`IUING2059-StockAnalysisAgent/`）执行：
 
 ```bash
 pip install -r requirements.txt
 ```
 
+`StockDataAgent` 主流程只依赖 `akshare`、`pandas`、`pydantic` 等基础库；若还要运行早期 LangChain / LangGraph 独立演示（`build_main_agent`、`MarketDataCollector_Agent.ipynb`），需额外安装：
+
+```bash
+pip install "langchain>=1.0.0" "langgraph>=1.0.0"
+```
+
 ## 快速开始
 
-配置项目根目录 `.env`：
+在项目根目录配置 `.env`（`StockDataAgent` 本身不调用大模型；以下配置仅主控 `HelloAgentsLLM`、新闻模块及旧版 `build_main_agent` 使用）：
 
 ```env
-API_KEY=your_api_key
-BASE_URL=https://api.openai.com/v1  
-MODEL=gpt-4o-mini
+LLM_MODEL_ID=Qwen/Qwen2.5-7B-Instruct
+LLM_API_KEY=sk-your-api-key-here
+LLM_BASE_URL=https://api.siliconflow.cn/v1
 ```
 
 
@@ -83,23 +89,26 @@ quote 维度完全依赖本地 K 线缓存，若无缓存且未拉取过 technic
 
 ---
 
-## 与 NewsSentimentAgent 的协作
+## 与主流程的协作
 
 ```
-StockAnalysisAgent（主 Agent）
-├── MarketDataCollectorAgent   ← 本包
-└── NewsSentimentAgent         ← 舆情分析
+StockAnalysisMaster（主控，ThreadPoolExecutor 并发调度）
+├── MarketDataTool → StockDataAgent      ← 本包
+└── NewsSentimentTool → NewsSentimentAgent ← 舆情分析
 ```
 
-本包只暴露 `STOCK_DATA_TOOL`，不感知舆情逻辑，职责单一。
+主流程由 `src/tools/market_data_tool.py` 的 `MarketDataTool` 调用本包的 `StockDataAgent.run()`，并封装为 hello-agents 的 `ToolResponse` 返回；本包不感知舆情逻辑，职责单一。
+
+`agents/__init__.py` 对外导出 `StockDataAgent` 与 `run_stock_data_agent`；`STOCK_DATA_TOOL` 与 `build_main_agent` 属于早期 LangChain / LangGraph 独立演示，已改为延迟导入——只运行主入口（`main.ipynb` / `StockAnalysisMaster`）时不会加载它们，也不需要安装 `langgraph`。
 
 ---
+
 未来改进方向：计划引入 MCP (Model Context Protocol) 服务，将数据采集功能进一步标准化解耦，提升 Agent 间调用的灵活性与扩展性。
 
 ## 数据来源
 
 - [AKShare](https://akshare.akfamily.xyz/) — 开源财经数据接口
 - 东方财富 / 腾讯 / 新浪 — 行情与财务原始来源
-- LangChain / LangGraph — Agent 编排框架
+- LangChain / LangGraph — 仅早期独立演示使用（主流程已迁移至 hello-agents Tool + `ThreadPoolExecutor`）
 
 > 毕业设计作品，数据仅供学习研究，**不构成投资建议**。

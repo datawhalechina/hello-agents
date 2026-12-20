@@ -1,0 +1,7 @@
+# 本地密钥与运行产物（请勿提交）
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/

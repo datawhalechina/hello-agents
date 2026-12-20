@@ -4,7 +4,7 @@
 
 ## 📝 项目简介
 
-本项目是一个专为**学术研究场景**设计的多智能体股票分析系统。针对通用大模型在金融领域容易产生幻觉、违规给出投资建议的问题，系统基于 **hello-agents 框架** 的 `ToolRegistry` 机制，将两个专业子 Agent 封装为标准 Tool，由主控 `SimpleAgent` 通过原生 Function Calling 循环自主调度，最终输出一份结构固定、客观中立、无任何投资建议的学术研报。
+本项目是一个专为**学术研究场景**设计的多智能体股票分析系统。针对通用大模型在金融领域容易产生幻觉、违规给出投资建议的问题，系统基于 **hello-agents 1.0.1** 的 `Tool` 体系，将两个专业子 Agent 封装为标准 Tool（`MarketDataTool`、`NewsSentimentTool`），由主控 `StockAnalysisMaster` 使用 `ThreadPoolExecutor(max_workers=2)` **并发调用两个工具**，汇总行情与舆情两份 JSON 数据后，通过 `HelloAgentsLLM` 生成一份结构固定、客观中立、无任何投资建议的学术研报。
 
 **解决的问题**：
 - 通用大模型直接问股票容易编造数据、给出"建议买入"等违规表述；
@@ -12,8 +12,8 @@
 - 传统单体脚本难以扩展新数据源。
 
 **特色功能**：
-- 一切皆为 Tool：行情采集、舆情分析均以标准 Tool 形式注册，主 Agent 自动学会调用，新增数据源零侵入；
-- 双 Tool 并发：舆情 Tool 内部保留 `ThreadPoolExecutor` 并发调用大模型，并发度限制为 3 并带限流退避；
+- 一切皆为 Tool：行情采集、舆情分析均继承 hello-agents 的 `Tool` 基类，用 `ToolParameter` 声明入参、用 `ToolResponse` 统一返回状态与数据；主控只依赖工具的 `run(parameters)` 接口，新增数据源只需再实现一个 Tool 并提交到线程池；
+- 双 Tool 并行：主控 `StockAnalysisMaster` 用线程池同时启动行情 Tool 与舆情 Tool；舆情 Tool 内部再保留 `ThreadPoolExecutor`（并发度 3）并发调用大模型分析多条新闻，并带限流退避；
 - 防幻觉约束：System Prompt 中硬性禁止预测涨跌、禁止给出买卖建议、强制附免责声明；
 - 缓存与降级：新闻数据按日缓存，支持 `default_limit` 降级，演示时不卡死。
 
@@ -21,19 +21,19 @@
 
 ## ✨ 核心功能
 
-- [x] **hello-agents 工具化架构**：`MarketDataTool` 与 `NewsSentimentTool` 注册到 `ToolRegistry`，主控 `SimpleAgent` 自主调度，无需手写胶水代码。
-- [x] **Tool 内并发调度**：舆情 Tool 内部使用 `ThreadPoolExecutor`（并发度 3）并发分析新闻，配合 `RateLimitError` 的 5s/10s 递增退避。
-- [x] **数据聚合与兼容**：兼容 Pydantic 对象与普通 Dict，统一序列化为标准 JSON 作为 Tool 返回值。
+- [x] **hello-agents 工具化封装**：`MarketDataTool`（`market_data_collector`）与 `NewsSentimentTool`（`news_sentiment_analyzer`）继承 hello-agents 的 `Tool`，用 `ToolParameter` 声明入参、用 `ToolResponse` 统一返回状态与数据；主控 `StockAnalysisMaster` 使用 `ThreadPoolExecutor(max_workers=2)` 并发调用两个工具，属于显式并行编排，不依赖模型自主调度。
+- [x] **两级并发**：主控线程池负责"行情 Tool + 舆情 Tool"并行；舆情 Tool 内部再用 `ThreadPoolExecutor(max_workers=3)` 并行分析多条新闻，配合 `RateLimitError` 的 5s/10s/15s 递增退避。
+- [x] **数据聚合与兼容**：兼容 Pydantic 对象与普通 Dict，统一序列化为标准 JSON 作为 Prompt 输入。
 - [x] **防幻觉 Prompt 约束**：System Prompt 中设定"硬性约束"优先级，禁止预测股价、编造数据、给出买卖建议。
-- [x] **缺失数据兜底**：子 Tool 抛错或数据缺失时，报告对应模块必须如实标注"数据缺失"，严禁脑补。
+- [x] **缺失数据兜底**：子 Tool 抛错或数据缺失时，主控将该路数据置为"无数据"，报告对应模块必须如实标注"数据缺失"，严禁脑补。
 - [x] **新闻日级缓存**：命中当日缓存直接从本地 JSON 读取，避免重复爬取与重复 LLM 调用。
 
 ## 🛠️ 技术栈
 
-- **Python 3.10+**
-- **HelloAgents 框架**：`SimpleAgent`（主控）、`ToolRegistry`（工具注册）、`HelloAgentsLLM`（LLM 客户端）、自定义 `Tool` 基类（工具封装）
-- **智能体范式**：Plan-and-Solve 提示词工程 + 原生 Function Calling 循环
-- **数据与工具**：AkShare（行情）、httpx（舆情爬取，`trust_env=False` 绕过系统代理）、OpenAI SDK 兼容的 LLM 接口
+- **Python 3.10+**（实测环境 Python 3.12）
+- **HelloAgents 1.0.1**：`HelloAgentsLLM`（主控 LLM 客户端）、`Tool` / `ToolParameter` / `ToolResponse` / `ToolErrorCode`（自定义工具封装）；`src/tools/registry_builder.py` 另提供 `ToolRegistry` 可选注册入口，便于后续接入支持原生工具调用的 Agent
+- **编排方式**：显式并行编排（`ThreadPoolExecutor` 并发采集 → 汇总 JSON → 单次 LLM 生成）+ Prompt 层的 Plan-and-Solve 约束（模型在内部先规划数据是否齐备再撰写，不是自主调度循环）
+- **数据与工具**：AkShare（行情 / 新闻）、httpx（舆情爬取，`trust_env=False` 绕过系统代理）、OpenAI 兼容的 LLM 接口；新闻单条分析使用 LangChain `ChatOpenAI`
 - **数据校验**：Pydantic（子 Agent 结构化返回）
 - **并发**：`concurrent.futures.ThreadPoolExecutor`
 - **配置**：python-dotenv
@@ -42,83 +42,73 @@
 
 ### 环境要求
 
-- Python 3.10+
+- Python 3.10+（实测环境 Python 3.12）
 - 可访问 AkShare 数据源与大模型 API 的网络环境
 - 推荐在 PyCharm 或 Jupyter Notebook 中运行
 
 ### 安装依赖
 
+`requirements.txt` 已锁定实测通过的核心版本（`hello-agents==1.0.1`、`langchain-openai==1.0.3`、`langchain-core==1.2.31`、`openai==1.109.1`）：
+
 ```bash
 pip install -r requirements.txt
-# 或直接安装核心依赖
-pip install hello-agents[all] openai python-dotenv akshare pandas pydantic requests urllib3 httpx
 ```
+
+> 说明：新闻舆情模块（`src/agent/NewsSentimentAgent/news_tools/llm_analyzer.py`）直接依赖 `langchain-openai` 与 `langchain-core`，已补入 `requirements.txt`。`openai` 固定为 1.109.1 是因为 hello-agents 1.0.1 要求 `openai<1.110`，而 langchain-openai ≥1.1 要求 `openai>=2.20`，会与框架冲突。
 
 ### 配置 API 密钥
 
-在项目根目录创建 `.env` 文件（或复制 `.env.example`）：
+在项目根目录创建 `.env` 文件（可复制 `.env.example`）：
 
 ```bash
 cp .env.example .env
 ```
 
-填入 hello-agents 约定的配置项：
+填入 hello-agents 约定的配置项（主控 `HelloAgentsLLM` 与新闻模块的 `ChatOpenAI` 共用）：
 
 ```env
-LLM_MODEL_ID=your-model-name
-LLM_API_KEY=your-api-key
-LLM_BASE_URL=your-api-base-url
+LLM_MODEL_ID=Qwen/Qwen2.5-7B-Instruct
+LLM_API_KEY=sk-your-api-key-here
+LLM_BASE_URL=https://api.siliconflow.cn/v1
 ```
 
 ### 运行项目
 
-**方式一：PyCharm 直接运行**
-
-将 `main_hello_agent.py` 放在项目根目录（与 `src/` 同级），右键运行即可。
-
-**方式二：Jupyter Notebook**
+**方式一：Jupyter Notebook（主入口）**
 
 ```bash
+cd Co-creation-projects/IUING2059-StockAnalysisAgent
 jupyter lab
-# 打开 main.ipynb 并运行
+# 打开 main.ipynb，修改 target_stock 后运行全部单元格
 ```
+
+**方式二：命令行直接调用主控**
+
+```bash
+cd Co-creation-projects/IUING2059-StockAnalysisAgent
+python -c "from src.agent.master_agent import StockAnalysisMaster; print(StockAnalysisMaster().run('600519'))"
+```
+
+> 请在项目根目录 `IUING2059-StockAnalysisAgent/` 下运行，`.env` 与缓存目录（`./news_data_cache`、`./stock_data_cache`）均按当前目录解析。
 
 ## 📖 使用示例
 
+`main.ipynb` 与命令行方式等价，核心代码只有三行：
+
 ```python
-import os
-from dotenv import load_dotenv
-from hello_agents import SimpleAgent, HelloAgentsLLM, ToolRegistry
-from tools.market_data_tool import MarketDataTool
-from tools.news_sentiment_tool import NewsSentimentTool
+from src.agent.master_agent import StockAnalysisMaster
 
-load_dotenv()
-
-# 1. 初始化 LLM 与工具注册表
-llm = HelloAgentsLLM()
-registry = ToolRegistry()
-registry.register_tool(MarketDataTool())
-registry.register_tool(NewsSentimentTool(default_limit=2))  # 演示时只分析 2 条，防卡死
-
-# 2. 创建主控 Agent
-master_agent = SimpleAgent(
-    name="StockAnalysisMaster",
-    llm=llm,
-    tool_registry=registry,
-    system_prompt="""你是一个严谨的 A 股学术研究助手。
-    你的任务是：根据用户提供的股票代码，调用工具获取行情数据和舆情分析结果，
-    然后生成一份结构化的学术研报。
-    要求：
-    1. 必须同时调用 market_data_collector 和 news_sentiment_analyzer 两个工具。
-    2. 报告必须包含：行情概览、舆情摘要、综合观察。
-    3. 严禁预测后市涨跌，严禁给出投资建议。
-    4. 报告末尾必须附上免责声明。"""
-)
-
-# 3. 执行任务
-report = master_agent.run("请分析股票 600519，并生成学术研报。")
+master = StockAnalysisMaster()          # 创建行情 Tool、舆情 Tool（default_limit=2）与 HelloAgentsLLM
+report = master.run("600519")           # 线程池并发调用两个 Tool，再调用 LLM 生成研报
 print(report)
 ```
+
+**主控内部实际执行流程**（`src/agent/master_agent/master_agent.py`）：
+
+1. `ThreadPoolExecutor(max_workers=2)` 同时提交 `market_tool.run({"stock_code": symbol})` 与 `news_tool.run({"stock_code": symbol})`；
+2. `MarketDataTool` 调用 `StockDataAgent.run(symbol, dims=["quote", "valuation", "technical", "fundamental"])`，`NewsSentimentTool` 调用 `NewsSentimentAgent.run(symbol)`（其内部再并发分析新闻），两者均返回 `ToolResponse`；
+3. 主控读取 `resp.status` 判断成功与否：成功则取 `resp.data`，失败则打印 `resp.error_info` 中的错误信息，并将该路数据置为"无数据"；
+4. 将两份数据序列化为 JSON，交给 `build_master_user_prompt()` 拼装 Prompt，调用 `HelloAgentsLLM.invoke()` 生成最终研报。
 
 **输出报告结构**（严格 6 大模块）：
 
@@ -132,17 +122,20 @@ print(report)
 *（注：子 Tool 数据采集失败时，对应模块显示"数据缺失/采集失败"。）*
 
 ## 🎯 项目亮点
-- **Plan-and-Solve 落地**：System Prompt 强制要求模型先规划"数据是否齐备"，再执行"研报撰写"，有效降低复杂多源数据下的幻觉率。
+
+- **并行编排清晰可控**：两路数据采集互不依赖，由主控线程池并发执行；单路失败互不影响，主控分别捕获异常与错误状态后仍可继续生成报告。
+- **Plan-and-Solve 提示词约束**：System / User Prompt 要求模型先在内部规划"数据是否齐备、是否存在 error_msg"，再按固定结构撰写。它属于提示词层面的两阶段约束，不改变主控的固定并行编排，只约束撰写阶段，用于降低复杂多源数据下的幻觉率。
 - **绝对合规与防诱导**：通过硬性 Prompt 约束屏蔽"大概率上涨""建议关注"等煽动性词汇，完全符合毕业设计与学术研究要求。
 - **工程化容错**：
   - 兼容 Pydantic 与 Dict 两种返回形态（`hasattr(obj, 'model_dump_json')`）；
-  - 舆情 Tool 内部保留并发度 3 + 限流递增退避；
+  - 兼容 hello-agents 1.0.1 的 `ToolStatus` 枚举与 `error_info` 错误结构；
+  - 舆情 Tool 内部并发度 3 + 限流递增退避；主控层两路线程池并发；
   - 新闻日级缓存 + `default_limit` 降级，演示零卡死。
-- **并发能力未丢失**：迁移到 hello-agents 后，并发逻辑下沉到 Tool 内部，工具间调用顺序由主 Agent 决策，工具内并发不受框架影响。
+- **依赖自洽**：`requirements.txt` 锁定实测通过的框架与 LangChain 组合，解决 `openai` 版本冲突，全新环境可按文档直接复现主入口。
 
 ## 📊 性能评估
 
-基于真实运行日志（600519 贵州茅台）：
+基于历史真实运行日志（2026-10-27，600519 贵州茅台，Qwen2.5-7B-Instruct）：
 
 | 阶段 | 耗时 |
 | :--- | :--- |
@@ -161,7 +154,7 @@ print(report)
 
 - [ ] **接入 MCP 服务**：将 `MarketDataTool` 与 `NewsSentimentTool` 改造为标准 MCP Server，实现跨语言、跨进程的灵活插拔（hello-agents 的 Tool 体系已为此铺路）。
 - [ ] **RAG 检索增强**：针对财报长文本建立向量索引，辅助基本面深度问答。
-- [ ] **异步化改造**：将 Tool 内部的 `ThreadPoolExecutor` 升级为 `asyncio`，进一步提升高并发下的资源利用率。
+- [ ] **异步化改造**：将主控与 Tool 内部的 `ThreadPoolExecutor` 升级为 `asyncio`，进一步提升高并发下的资源利用率。
 - [ ] **字段语义对齐**：在 Tool 返回值中补齐 `trade_date`、`volume_change_pct`、`top_positive`、`top_negative` 等字段，减少主 Agent 二次推断，提升小模型输出稳定性。
 
 ## 🤝 贡献指南
@@ -175,7 +168,7 @@ MIT License
 ## 👤 作者
 
 - GitHub: [@IUING2059](https://github.com/IUING2059)
-- Email: 你的邮箱（可选）
+- Email: iuing2059@foxmail.com
 
 ## 🙏 致谢
 

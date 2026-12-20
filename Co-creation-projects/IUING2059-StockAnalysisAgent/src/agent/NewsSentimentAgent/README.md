@@ -48,26 +48,37 @@ NewsSentimentAgent/
 
 ## 安装
 
-Python ≥ 3.10，建议在虚拟环境中安装：
+Python 3.10+（实测 Python 3.12）。请在**项目根目录**（`IUING2059-StockAnalysisAgent/`）执行：
 
 ```bash
 pip install -r requirements.txt
 ```
 
-**`requirements.txt`：**
+本模块直接使用的核心依赖（版本与项目根目录 `requirements.txt` 保持一致）：
 
+```text
+akshare==1.19.1
+pandas==2.2.3
+pydantic==2.13.5
+httpx==0.28.1
+python-dotenv==1.2.4
+openai==1.109.1
+langchain-openai==1.0.3
+langchain-core==1.2.31
 ```
+
+其中 `news_tools/llm_analyzer.py` 使用 `langchain_openai.ChatOpenAI` 与 `langchain_core.messages`；`openai` 固定在 1.109.1 以兼容 `hello-agents==1.0.1`。
 
 ---
 
 ## 快速开始
 
-在项目根目录配置 `.env`：
+在项目根目录配置 `.env`（与主控 `HelloAgentsLLM` 共用同一组配置）：
 
 ```env
-API_KEY=your_api_key
-BASE_URL=https://api.openai.com/v1  
-MODEL=gpt-4o-mini
+LLM_MODEL_ID=Qwen/Qwen2.5-7B-Instruct
+LLM_API_KEY=sk-your-api-key-here
+LLM_BASE_URL=https://api.siliconflow.cn/v1
 ```
 
 **直接调用子 Agent：**

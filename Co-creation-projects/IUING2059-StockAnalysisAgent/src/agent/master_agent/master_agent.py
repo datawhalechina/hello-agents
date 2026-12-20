@@ -17,6 +17,25 @@ from src.agent.master_agent.prompts import MASTER_SYSTEM_PROMPT, build_master_us
 load_dotenv()
 
 
+def _is_tool_success(resp) -> bool:
+    """兼容 hello-agents 各版本的 ToolStatus 判断（如 ToolStatus.SUCCESS / 'success'）。"""
+    status = getattr(resp, "status", None)
+    name = getattr(status, "name", None)
+    if name is not None:
+        return str(name).upper() == "SUCCESS"
+    return str(status).lower().endswith("success")
+
+
+def _tool_error_message(resp) -> str:
+    """兼容 hello-agents 1.0.1：错误信息位于 error_info['message'] 或 text；旧版位于 message。"""
+    err = getattr(resp, "error_info", None)
+    if isinstance(err, dict) and err.get("message"):
+        return str(err["message"])
+    if err:
+        return str(err)
+    return str(getattr(resp, "message", None) or getattr(resp, "text", None) or "未知错误")
+
+
 class StockAnalysisMaster:
     def __init__(self):
         self.name = "StockAnalysisMaster"
@@ -45,21 +64,20 @@ class StockAnalysisMaster:
             # 获取结果
             try:
                 resp_market = future_market.result()
-                # 检查 Tool 返回状态
-                if str(resp_market.status) == "ToolStatus.SUCCESS" or getattr(resp_market.status, "name",
-                                                                              "") == "SUCCESS":
+                # 检查 Tool 返回状态（兼容 hello-agents 1.0.1 的 ToolStatus 枚举）
+                if _is_tool_success(resp_market):
                     market_data = resp_market.data
                 else:
-                    print(f"❌ 子 Tool1(行情) 调用失败: {resp_market.message}")
+                    print(f"❌ 子 Tool1(行情) 调用失败: {_tool_error_message(resp_market)}")
             except Exception as e:
                 print(f"❌ 子 Tool1(行情) 调用异常: {e}")
 
             try:
                 resp_news = future_news.result()
-                if str(resp_news.status) == "ToolStatus.SUCCESS" or getattr(resp_news.status, "name", "") == "SUCCESS":
+                if _is_tool_success(resp_news):
                     news_data = resp_news.data
                 else:
-                    print(f"❌ 子 Tool2(舆情) 调用失败: {resp_news.message}")
+                    print(f"❌ 子 Tool2(舆情) 调用失败: {_tool_error_message(resp_news)}")
             except Exception as e:
                 print(f"❌ 子 Tool2(舆情) 调用异常: {e}")
 
