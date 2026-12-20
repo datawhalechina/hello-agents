@@ -1764,6 +1764,20 @@ for group_name, results in step_groups.items():
 
 ### 11.6.1 端到端训练流程
 
+**排查 SFT 混合精度错误。** 如果梯度反缩放时报错 `not implemented for 'BFloat16'`，请同时检查训练器的精度开关、模型参数和梯度的数据类型。本章固定的 `hello-agents==0.2.5` 中，`TrainingConfig` 默认开启 FP16、关闭 BF16。示例使用的 `RLTrainingTool` 在内部创建配置，只在 `config.json` 增加精度字段不会覆盖这些默认值。
+
+可以使用已准备好的 SFT 数据集 `dataset`，直接构造底层训练器，先关闭两种混合精度模式做小规模对照：
+
+```python
+from hello_agents.rl.utils import TrainingConfig
+from hello_agents.rl.trainers import SFTTrainerWrapper
+
+config = TrainingConfig(model_name="Qwen/Qwen3-0.6B", use_fp16=False, use_bf16=False)
+trainer = SFTTrainerWrapper(config=config, dataset=dataset)
+```
+
+这段代码只配置训练器，不会转换已有权重或启动训练。全精度可能占用更多显存，运行前请先检查容量。仅在硬件支持时启用 BF16，并保持 FP16 关闭。
+
 一个完整的 Agentic RL 训练流程包括以下阶段:数据准备、SFT 训练、SFT 评估、GRPO 训练、GRPO 评估、模型部署。如图 11.9 所示。
 
 <div align="center">

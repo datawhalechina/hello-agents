@@ -1768,6 +1768,20 @@ In previous sections, we learned about data preparation, SFT training, GRPO trai
 
 ### 11.6.1 End-to-End Training Pipeline
 
+**Troubleshooting mixed precision in SFT.** If gradient unscaling fails with `not implemented for 'BFloat16'`, check the trainer's precision flags as well as the model and gradient dtypes. In the pinned `hello-agents==0.2.5`, `TrainingConfig` defaults to FP16 on and BF16 off. The example's `RLTrainingTool` constructs this configuration internally, so adding precision keys to `config.json` alone does not override those defaults.
+
+To isolate the issue, use the lower-level wrapper with your prepared SFT `dataset` and disable both mixed-precision modes for a small test run:
+
+```python
+from hello_agents.rl.utils import TrainingConfig
+from hello_agents.rl.trainers import SFTTrainerWrapper
+
+config = TrainingConfig(model_name="Qwen/Qwen3-0.6B", use_fp16=False, use_bf16=False)
+trainer = SFTTrainerWrapper(config=config, dataset=dataset)
+```
+
+This configures the trainer; it does not cast existing weights or launch training. Check memory usage before running, since full precision can require more memory. Enable BF16 only on supported hardware and leave FP16 off when doing so.
+
 A complete Agentic RL training pipeline includes the following stages: data preparation, SFT training, SFT evaluation, GRPO training, GRPO evaluation, and model deployment. As shown in Figure 11.9.
 
 <div align="center">
