@@ -610,6 +610,14 @@ The content of this section will perform framework refactoring based on the thre
 2. **Standardization and Unification of Interfaces and Formats**: Establish a unified Agent base class and standardized running interface, with all Agents following the same initialization parameters, method signatures, and history management mechanisms.
 3. **Highly Configurable Customization Capabilities**: Support user-defined prompt templates, configuration parameters, and execution strategies.
 
+**Before reading the code: how does a tool call work?** Here, `ToolRegistry` takes over the role of Chapter 4's `ToolExecutor`. Follow the calculator in the next example:
+
+1. **Register**: The application calls `register_tool(calculator)` and passes the registry to the agent.
+2. **Describe**: The agent uses `get_tools_description()` to include tool names and descriptions in the prompt. The model sees descriptions, not Python objects.
+3. **Execute**: When the model suggests a tool name and arguments, the agent parses the response, invokes the registered implementation via `execute_tool`, and feeds the result back to the model.
+
+To see how the registry stores tools by name, read Section 7.5.1 first, then return here to trace the calls.
+
 ### 7.4.1 SimpleAgent
 
 SimpleAgent is the most basic Agent implementation, demonstrating how to build a complete conversational agent on the framework foundation. We will extend the existing `SimpleAgent` class and override its core methods to build a more extensible version. First, create a `my_simple_agent.py` file in your project directory:
