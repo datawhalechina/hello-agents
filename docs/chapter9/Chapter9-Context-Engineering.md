@@ -573,7 +573,27 @@ def _count_tokens(self, text: str) -> int:
     return int(chinese_chars + english_words * 1.3)
 ```
 
-The design of the compression stage embodies the principle of "maintaining structural integrity". Even when the token budget is tight, it tries to retain key information from each section.
+The loop stops at the first section that does not fit. Keeping only its prefix can lose decisions made later in the conversation, and the separator and truncation marker also consume tokens.
+
+**Optional: summarize older turns before formatting the context.** Reserve space for instructions, the current question and the response first. Split the history at a complete turn boundary, keeping tool calls with their results. In this standalone example, `older` and `recent` are rendered strings. Pass the target model's token counter and a summarizer that asks an LLM to preserve the user's goal, constraints, decisions and open questions within the remaining budget.
+
+```python
+def compact_history(older, recent, budget, count_tokens, summarize):
+    if count_tokens(recent) > budget:
+        raise ValueError("Recent turns exceed the history budget")
+    full = older + "\n\n" + recent
+    if not older or count_tokens(full) <= budget:
+        return full if older else recent
+
+    remaining = budget - count_tokens(recent)
+    if remaining <= 0:
+        return recent
+    summary = summarize(older, remaining).strip()
+    candidate = summary + "\n\n" + recent
+    return candidate if summary and count_tokens(candidate) <= budget else recent
+```
+
+Count the combined text again, including separators. An empty or oversized summary falls back to the unchanged recent turns. If those alone exceed the budget, move another complete turn into the older group or revise the budget. Keep the original history separately: a summary may omit details.
 
 ### 9.3.4 Complete Usage Example
 
