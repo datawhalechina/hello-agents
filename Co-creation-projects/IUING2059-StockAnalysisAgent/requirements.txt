@@ -1,0 +1,38 @@
+# 以下版本均为实测通过环境（Python 3.12）中实际安装的版本，便于复现
+# ================= 基础数据源与处理 =================
+akshare==1.19.1
+pandas==2.2.3
+
+# ================= 数据校验与模型 =================
+pydantic==2.13.5
+
+# ================= 网络请求与代理隔离 =================
+requests==2.32.3
+urllib3==2.2.3
+httpx==0.28.1
+
+# ================= LLM SDK =================
+# 因此固定为实测兼容的 openai 1.109.1。
+openai==1.109.1
+
+# ================= Agent 框架（锁定实测版本） =================
+# 核心框架：HelloAgentsLLM / Tool / ToolParameter / ToolResponse / ToolErrorCode / ToolRegistry
+# 主入口 main.ipynb（StockAnalysisMaster）已在 hello-agents 1.0.1 上实测通过。
+# 注意：hello-agents 1.0.1 已不再提供 [all] extra，直接安装本体即可。
+hello-agents==1.0.1
+
+# ================= 新闻舆情模块（LangChain） =================
+# src/agent/NewsSentimentAgent/news_tools/llm_analyzer.py 使用
+# langchain_openai.ChatOpenAI 与 langchain_core.messages.SystemMessage / HumanMessage，
+# 以下为与 hello-agents 1.0.1（openai 1.109.1）实测兼容的组合。
+langchain-openai==1.0.3
+langchain-core==1.2.31
+
+# ================= 环境配置 =================
+python-dotenv==1.2.4
+
+# ================= 可选：仅运行早期独立（LangChain / LangGraph）演示时需要 =================
+# MarketDataCollector_Agent.ipynb 与 MarketDataCollectorAgent/agents/main_agent.py 属于早期独立演示，
+# 不在主入口调用链上（agents/__init__.py 已对二者做延迟导入）。如需运行这些旧演示，请额外安装：
+# langchain>=1.0.0
+# langgraph>=1.0.0
