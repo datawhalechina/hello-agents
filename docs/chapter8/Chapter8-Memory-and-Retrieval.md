@@ -1420,11 +1420,19 @@ At the same time, to be compatible with different languages, the system implemen
 ```python
 def _approx_token_len(text: str) -> int:
     """Approximate token length estimation, supports Chinese-English mixed text"""
-    # CJK characters counted as 1 token each
-    cjk = sum(1 for ch in text if _is_cjk(ch))
-    # Other characters counted by whitespace tokenization
-    non_cjk_tokens = len([t for t in text.split() if t])
-    return cjk + non_cjk_tokens
+    # Count each CJK character and each run of other non-whitespace characters once.
+    count = 0
+    in_word = False
+    for ch in text:
+        if _is_cjk(ch):
+            count += 1
+            in_word = False
+        elif ch.isspace():
+            in_word = False
+        elif not in_word:
+            count += 1
+            in_word = True
+    return count
 
 def _is_cjk(ch: str) -> bool:
     """Determine if character is CJK"""
@@ -1438,6 +1446,9 @@ def _is_cjk(ch: str) -> bool:
         0x2B820 <= code <= 0x2CEAF or # CJK Extension E
         0xF900 <= code <= 0xFAFF      # CJK Compatibility Ideographs
     )
+
+assert _approx_token_len("番茄 needs 定期施肥") == 7
+assert _approx_token_len("A中B") == 3
 ```
 
 (3) Unified Embedding and Vector Storage
