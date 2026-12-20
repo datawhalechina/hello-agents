@@ -401,13 +401,14 @@ class ReActAgent:
         """
         self.history = [] # Reset history for each run
         current_step = 0
+        # Tools are registered before each run; only history changes between steps.
+        tools_desc = self.tool_executor.getAvailableTools()
 
         while current_step < self.max_steps:
             current_step += 1
             print(f"--- Step {current_step} ---")
 
             # 1. Format prompt
-            tools_desc = self.tool_executor.getAvailableTools()
             history_str = "\n".join(self.history)
             prompt = REACT_PROMPT_TEMPLATE.format(
                 tools=tools_desc,
