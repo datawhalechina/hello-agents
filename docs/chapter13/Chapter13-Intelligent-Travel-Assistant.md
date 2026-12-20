@@ -389,17 +389,17 @@ Now let's see how these data models are used in actual Web applications. In Fast
 
 ```python
 from fastapi import FastAPI
-from app.models.schemas import TripPlanRequest, TripPlan
+from app.models.schemas import TripRequest, TripPlan
 
 app = FastAPI()
 
 @app.post("/api/trip/plan", response_model=TripPlan)
-async def create_trip_plan(request: TripPlanRequest) -> TripPlan:
+async def create_trip_plan(request: TripRequest) -> TripPlan:
     """
     Create travel plan
 
     FastAPI automatically:
-    1. Validates request data (TripPlanRequest)
+    1. Validates request data (TripRequest)
     2. Validates response data (TripPlan)
     3. Generates OpenAPI documentation
     """
@@ -407,7 +407,7 @@ async def create_trip_plan(request: TripPlanRequest) -> TripPlan:
     return trip_plan
 ```
 
-When a user sends a POST request to `/api/trip/plan`, FastAPI will automatically convert the JSON data into a `TripPlanRequest` object. If the data format is incorrect (such as missing required fields or type mismatch), FastAPI will automatically return a 422 error and tell the user where the error is.
+When a user sends a POST request to `/api/trip/plan`, FastAPI will automatically convert the JSON data into a `TripRequest` object. If the data format is incorrect (such as missing required fields or type mismatch), FastAPI will automatically return a 422 error and tell the user where the error is.
 
 On the front-end, we also need to define corresponding TypeScript types. Although TypeScript and Python are different languages, the data structures are the same:
 
@@ -568,7 +568,7 @@ class TripPlannerAgent:
         self.hotel_agent = SimpleAgent(name="Hotel Recommendation", prompt=HOTEL_PROMPT)
         self.planner_agent = SimpleAgent(name="Itinerary Planning", prompt=PLANNER_PROMPT)
 
-    def plan_trip(self, request: TripPlanRequest) -> TripPlan:
+    def plan_trip(self, request: TripRequest) -> TripPlan:
         # Step 1: Attraction search
         attraction_response = self.attraction_agent.run(
             f"Please search for {request.preferences} attractions in {request.city}"
@@ -595,7 +595,7 @@ class TripPlannerAgent:
         return trip_plan
 ```
 
-This flow executes four steps sequentially, with the output of each step serving as input for the next step. Note that we use the `TripPlanRequest` and `TripPlan` Pydantic models defined in Section 13.2.
+This flow executes four steps sequentially, with the output of each step serving as input for the next step. Note that we use the `TripRequest` and `TripPlan` Pydantic models defined in Section 13.2.
 
 ### 13.3.4 Query Construction
 
@@ -604,21 +604,21 @@ PlannerAgent needs to integrate all information. This query needs to include all
 ```python
 def _build_planner_query(
     self,
-    request: TripPlanRequest,
+    request: TripRequest,
     attraction_response: str,
     weather_response: str,
     hotel_response: str
 ) -> str:
     """Build query for planning Agent"""
     return f"""
-Please generate a {request.days}-day travel plan for {request.city} based on the following information:
+Please generate a {request.travel_days}-day travel plan for {request.city} based on the following information:
 
 **User Requirements:**
 - Destination: {request.city}
 - Dates: {request.start_date} to {request.end_date}
-- Days: {request.days} days
+- Days: {request.travel_days} days
 - Preferences: {request.preferences}
-- Budget: {request.budget}
+- Additional requests: {request.free_text_input}
 - Transportation: {request.transportation}
 - Accommodation: {request.accommodation}
 
@@ -886,7 +886,7 @@ from app.services.unsplash_service import UnsplashService
 unsplash_service = UnsplashService(settings.unsplash_access_key)
 
 @router.post("/plan", response_model=TripPlan)
-async def create_trip_plan(request: TripPlanRequest) -> TripPlan:
+async def create_trip_plan(request: TripRequest) -> TripPlan:
     # Generate travel plan
     trip_plan = trip_planner_agent.plan_trip(request)
 
@@ -992,22 +992,22 @@ export interface TripPlan {
 }
 ```
 
-There's also the request type `TripPlanRequest`, corresponding to the back-end request model:
+The front-end type `TripFormData` matches the fields of the back-end `TripRequest` model:
 
 ```typescript
-export interface TripPlanRequest {
+export interface TripFormData {
   city: string
   start_date: string
   end_date: string
-  days: number
-  preferences: string
-  budget: string
+  travel_days: number
+  preferences: string[]
+  free_text_input: string
   transportation: string
   accommodation: string
 }
 ```
 
-What are these type definitions for? First, when we call the API, TypeScript will check whether the data we pass conforms to the `TripPlanRequest` type. If we accidentally write `days` as a string, TypeScript will immediately report an error. Second, when we receive the API response, TypeScript will check whether the response data conforms to the `TripPlan` type. If the back-end's data structure changes, the front-end will immediately discover it. Finally, the IDE can provide code completion based on type definitions. When we type `tripPlan.`, the IDE will automatically list all available fields.
+TypeScript can catch mistakes such as passing a string for `travel_days` before the request is sent. It also enables completion for fields like `tripPlan.city`. Type annotations alone do not validate JSON at runtime.
 
 ### 13.5.3 API Service Encapsulation
 
@@ -1015,7 +1015,7 @@ With type definitions, we can encapsulate API calls. We create an `api.ts` file 
 
 ```typescript
 import axios from 'axios'
-import type { TripPlanRequest, TripPlan } from '../types'
+import type { TripFormData, TripPlan } from '../types'
 
 const api = axios.create({
   baseURL: 'http://localhost:8000/api',
@@ -1057,13 +1057,13 @@ Finally, we define the API function, which is the only entry point for the front
 
 ```typescript
 // Generate travel plan
-export const generateTripPlan = async (request: TripPlanRequest): Promise<TripPlan> => {
+export const generateTripPlan = async (request: TripFormData): Promise<TripPlan> => {
   const response = await api.post<TripPlan>('/trip/plan', request)
   return response.data
 }
 ```
 
-Note the type signature of this function: the parameter is of type `TripPlanRequest`, and the return value is of type `Promise<TripPlan>`. This means TypeScript will check whether the parameters passed by the caller meet the requirements, and will also check whether the use of the return value is correct.
+Note the type signature of this function: the parameter is of type `TripFormData`, and the return value is of type `Promise<TripPlan>`. This means TypeScript will check whether the parameters passed by the caller meet the requirements, and will also check whether the use of the return value is correct.
 
 ### 13.5.4 Home Form Design
 
@@ -1075,27 +1075,27 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { generateTripPlan } from '@/services/api'
-import type { TripPlanRequest } from '@/types'
+import type { TripFormData } from '@/types'
 
 const router = useRouter()
 const loading = ref(false)
 const loadingProgress = ref(0)
 const loadingStatus = ref('')
 
-const formData = ref<TripPlanRequest>({
+const formData = ref<TripFormData>({
   city: '',
   start_date: '',
   end_date: '',
-  days: 3,
-  preferences: 'History and Culture',
-  budget: 'Medium',
+  travel_days: 3,
+  preferences: ['History and Culture'],
+  free_text_input: '',
   transportation: 'Public Transportation',
   accommodation: 'Budget Hotel'
 })
 </script>
 ```
 
-Here we use `ref` to create reactive variables. `formData` is the form data, of type `TripPlanRequest`. `loading` indicates whether it's loading, `loadingProgress` indicates the loading progress, and `loadingStatus` indicates the loading status text.
+Here we use `ref` to create reactive variables. `formData` is the form data, of type `TripFormData`. `loading` indicates whether it's loading, `loadingProgress` indicates the loading progress, and `loadingStatus` indicates the loading status text.
 
 The form submission logic is as follows:
 
