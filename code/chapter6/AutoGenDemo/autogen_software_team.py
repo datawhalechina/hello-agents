@@ -100,17 +100,16 @@ def create_code_reviewer(model_client):
         system_message=system_message,
     )
 
+def read_feedback(prompt: str) -> str:
+    return input("请输入测试反馈以继续，或输入 TERMINATE 并回车结束协作：")
+
+
 def create_user_proxy():
-    """创建用户代理智能体"""
+    """创建从终端读取反馈的用户代理"""
     return UserProxyAgent(
         name="UserProxy",
-        description="""用户代理，负责以下职责：
-1. 代表用户提出开发需求
-2. 执行最终的代码实现
-3. 验证功能是否符合预期
-4. 提供用户反馈和建议
-
-完成测试后请回复 TERMINATE。""",
+        description="将用户的测试结果和反馈转交给团队。",
+        input_func=read_feedback,
     )
 
 async def run_software_development_team():

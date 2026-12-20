@@ -228,20 +228,19 @@ Please provide specific review comments and say "Code review completed, please u
 
 **User Proxy (UserProxy)**
 
-`UserProxyAgent` is a special agent that does not rely on LLM for replies but acts as a user's proxy in the system. Its `description` field clearly describes its responsibilities. Especially important is that it is responsible for issuing the `TERMINATE` instruction after the task is finally completed to normally end the entire collaboration process.
+When the round reaches `UserProxyAgent`, the team waits for **your input**. The `description` does not run tests or generate a reply. Run this demo in an interactive terminal. After reviewing the result, enter feedback to start another round, or type `TERMINATE` and press Enter to end the chat. The turn limit does not interrupt a pending input request.
 
 ```python
+def read_feedback(prompt: str) -> str:
+    return input("Enter feedback to continue, or type TERMINATE to finish: ")
+
+
 def create_user_proxy():
-    """Create user proxy agent"""
+    """Create a user proxy that reads feedback from the terminal."""
     return UserProxyAgent(
         name="UserProxy",
-        description="""User proxy, responsible for the following duties:
-1. Propose development requirements on behalf of users
-2. Execute final code implementation
-3. Verify whether functions meet expectations
-4. Provide user feedback and suggestions
-
-Please reply TERMINATE after completing the test.""",
+        description="Relay the user's test results and feedback to the team.",
+        input_func=read_feedback,
     )
 ```
 
