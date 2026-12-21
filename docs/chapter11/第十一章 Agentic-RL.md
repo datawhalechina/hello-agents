@@ -1137,7 +1137,7 @@ sft_data = json.loads(sft_result)
 # 对比结果
 print("模型对比:")
 print(f"预训练模型准确率: {base_data['accuracy']}")
-print(f"SFT模型准确率: {sft_data['accuracy']}"
+print(f"SFT模型准确率: {sft_data['accuracy']}")
 ```
 
 在本节中，我们学习了 SFT 的重要性(学习格式、建立基线)、LoRA 原理(低秩分解、参数高效)、SFT 训练实战(参数配置、训练监控)、模型评估(准确率、对比分析）。
