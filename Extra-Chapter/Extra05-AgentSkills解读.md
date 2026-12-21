@@ -49,6 +49,47 @@ response = agent.run("""
 
 
 
+### 练习：先确认 MCP 工具可发现，再验证实际调用
+
+在接入任何使用 `stdio` 的 MCP 服务时，可以把首次检查分成两次。先用 `initialize` 和 `tools/list` 确认进程已启动、协议能解析、预期工具确实注册成功。需要实际调用时，再确认权限、额度和输入范围。此处以 Fish MCP 为例，离线开发阶段可以用占位字符串完成工具发现。
+
+把这段代码保存为 `check_fish_tools.py`。需要 Python 3.11+ 和 `uv`。第一次运行用 `uv run --with mcp --with mcp-fish==2026.12.15.0 python check_fish_tools.py` 安装依赖与发布包。代码只读取工具清单。
+
+```python
+import asyncio
+from shutil import which
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+async def check_tools():
+    command = which("mcp-fish")
+    if command is None:
+        raise RuntimeError("Install the mcp-fish package in this environment")
+    server = StdioServerParameters(
+        command=command,
+        env={"ACEDATACLOUD_API_TOKEN": "fixture-for-discovery-only"},
+    )
+    async with asyncio.timeout(30):
+        async with stdio_client(server) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as session:
+                await session.initialize()
+                tools = await session.list_tools()
+                names = {tool.name for tool in tools.tools}
+                assert {"fish_generate_audio", "fish_get_task"} <= names
+                print("已发现语音合成和任务查询工具")
+
+
+asyncio.run(check_tools())
+```
+
+- **进程启动失败或连接超时**：先核对命令路径、依赖安装和客户端传入的环境变量。`stdio` 服务的日志应走 `stderr`，标准输出留给协议消息。
+- **成功列出工具但缺少预期名称**：核对服务与版本、配置和工具发布说明。先确认代码实际连接到哪一个进程。
+- **工具能发现、业务请求却失败**：继续核对调用所需的有效应用密钥、服务权限、余额和输入是否合法。按文档选用已经授权的测试请求。
+
+本例由 Ace Data Cloud 团队贡献。工具清单阶段无需可用的付费凭据，实际合成按调用计费。[Fish MCP 发布仓库](https://github.com/AceDataCloud/FishMCP) · [MCP 传输规范](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+
 ## 什么是 Agent Skills？
 
 ### 核心设计理念
