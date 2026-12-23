@@ -63,6 +63,8 @@ This approach has obvious problems: code duplication (each tool must handle HTTP
 
 The **core value of communication protocols** is precisely to solve these problems. It provides a set of standardized interface specifications that allow agents to access various external services in a unified way without needing to write specialized adapters for each service. This is like the Internet's TCP/IP protocol, which allows different devices to communicate with each other without needing to write specialized communication code for each type of device.
 
+The examples in this chapter use version 0.2.2 of the separately published [HelloAgents framework](https://github.com/jjyaoao/helloagents). In that version, `MCPTool` is implemented in `hello_agents/tools/builtin/protocol_tools.py` and can be imported from `hello_agents.tools`. The module structure may change in later releases. If you cannot find `MCPTool` in the latest source code, install the version specified in Section 10.1.4.
+
 With communication protocols, the above code can be simplified to:
 
 ```python
