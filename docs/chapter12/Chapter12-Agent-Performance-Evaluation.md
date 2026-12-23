@@ -270,6 +270,8 @@ Standard: get_weather(city="Beijing")
 Result: ❌ Match failed
 ```
 
+Note that "equivalent" here does not mean comparing raw `ast.dump()` output. `ast.dump()` keeps the order in which parameters are written and does not compute `2+3`, so comparing `ast.dump()` directly returns `False` for both Example 1 and Example 2. BFCL first extracts the function name and a "parameter name → parameter value" dictionary from the AST, computing arithmetic expressions such as `2+3` in this step, and then compares the function name and the parameter values.
+
 **(3) BFCL Evaluation Metrics**
 
 BFCL uses the following metrics to evaluate agent performance:
@@ -846,7 +848,7 @@ def _ast_match(self, pred_call: Dict, true_call: Dict) -> bool:
 
     Advantages of AST matching:
     1. Ignore parameter order: func(a=1, b=2) equivalent to func(b=2, a=1)
-    2. Recognize equivalent expressions: 2+3 equivalent to 5
+    2. Recognize equivalent expressions: 2+3 is already evaluated to 5 when the call is parsed, and the results are compared here
     3. Ignore whitespace and format differences
     """
     # 1. Function name must match exactly
@@ -862,8 +864,8 @@ def _ast_match(self, pred_call: Dict, true_call: Dict) -> bool:
 
 def _args_to_ast(self, args: Dict[str, Any]) -> ast.AST:
     """Convert parameter dictionary to AST node"""
-    # Construct a virtual function call
-    code = f"func({', '.join(f'{k}={repr(v)}' for k, v in args.items())})"
+    # Construct a virtual function call with sorted parameter names (ast.dump keeps parameter order)
+    code = f"func({', '.join(f'{k}={repr(v)}' for k, v in sorted(args.items()))})"
     tree = ast.parse(code)
     return tree.body[0].value  # Return Call node
 ```
