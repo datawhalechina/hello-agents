@@ -439,24 +439,34 @@ for i in range(5): # Set maximum number of loops
     # 3.3. Parse and execute action
     action_match = re.search(r"Action: (.*)", llm_output, re.DOTALL)
     if not action_match:
-        observation = "Error: No action found. Please explicitly use Action: finish(...) or other actions."
+        observation = "Error: No action found. Please explicitly use Action: Finish[answer] or a tool call."
         observation_str = f"Observation: {observation}"
         print(f"{observation_str}\n" + "="*40)
         prompt_history.append(observation_str)
         continue
     action_str = action_match.group(1).strip()
 
-    if action_str.startswith("Finish"):
-        final_answer = re.match(r"Finish\[(.*)\]", action_str).group(1)
+    finish = re.fullmatch(r"Finish\[(.+)\]", action_str, re.DOTALL)
+    if finish:
+        final_answer = finish.group(1)
         print(f"Task completed, final answer: {final_answer}")
         break
 
-    tool_name = re.search(r"(\w+)\(", action_str).group(1)
-    args_str = re.search(r"\((.*)\)", action_str).group(1)
-    kwargs = dict(re.findall(r'(\w+)="([^"]*)"', args_str))
+    tool_match = re.fullmatch(r"(\w+)\((.*)\)", action_str, re.DOTALL)
+    if not tool_match:
+        prompt_history.append('Observation: Error: Use tool_name(arg="value") or Finish[answer].')
+        continue
+
+    tool_name, args_str = tool_match.groups()
+    # Match the closing quote to the opening quote, e.g. city="Xi'an".
+    pairs = re.findall(r'''(\w+)\s*=\s*(["'])(.*?)\2''', args_str)
+    kwargs = {key: value for key, _, value in pairs}
 
     if tool_name in available_tools:
-        observation = available_tools[tool_name](**kwargs)
+        try:
+            observation = available_tools[tool_name](**kwargs)
+        except TypeError as e:
+            observation = f"Tool call failed: {e}"
     else:
         observation = f"Error: Undefined tool '{tool_name}'"
 
