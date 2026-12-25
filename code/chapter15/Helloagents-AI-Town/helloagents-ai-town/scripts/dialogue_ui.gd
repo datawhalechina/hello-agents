@@ -119,6 +119,9 @@ func show_dialogue():
 
 func hide_dialogue():
 	"""隐藏对话框"""
+	if send_button.disabled:
+		api_client.cancel_chat()
+		_set_waiting(false)
 	visible = false
 
 	# 通知NPC退出交互状态 (恢复移动) 
@@ -142,8 +145,16 @@ func _on_text_submitted(_text: String):
 	"""输入框回车"""
 	send_message()
 
+func _set_waiting(waiting: bool):
+	send_button.disabled = waiting
+	send_button.text = "等待回复..." if waiting else "发送"
+
 func send_message():
 	"""发送消息"""
+	# 回车和按钮共用同一个 HTTPRequest，等待期间保留下一条草稿。
+	if send_button.disabled:
+		return
+
 	var message = player_input.text.strip_edges()
 	
 	if message.is_empty():
@@ -159,29 +170,21 @@ func send_message():
 	# 清空输入框
 	player_input.text = ""
 	
-	# 显示等待提示
-	dialogue_text.append_text("[color=gray]等待回复...[/color]\n")
-	
-	# 发送API请求
+	_set_waiting(true)
 	if api_client:
 		api_client.send_chat(current_npc_name, message)
 	else:
-		print("[ERROR] API客户端未找到")
+		_on_chat_error("API客户端未找到")
 
 func _on_chat_response_received(npc_name: String, message: String):
 	"""收到NPC回复"""
-	if npc_name != current_npc_name:
+	if not send_button.disabled:
 		return
-	
-	# 移除"等待回复..."
-	var text = dialogue_text.get_parsed_text()
-	if text.ends_with("等待回复...\n"):
-		# 清除最后一行
-		dialogue_text.clear()
-		var lines = text.split("\n")
-		for i in range(lines.size() - 2):
-			dialogue_text.append_text(lines[i] + "\n")
-	
+	if npc_name != current_npc_name:
+		_on_chat_error("回复的NPC与当前对话不匹配")
+		return
+
+	_set_waiting(false)
 	# 显示NPC回复
 	dialogue_text.append_text("[color=yellow]" + npc_name + ":[/color] " + message + "\n")
 	
@@ -190,6 +193,9 @@ func _on_chat_response_received(npc_name: String, message: String):
 
 func _on_chat_error(error_message: String):
 	"""对话错误"""
+	if not send_button.disabled:
+		return
+	_set_waiting(false)
 	dialogue_text.append_text("[color=red]错误: " + error_message + "[/color]\n")
 
 func _on_close_button_pressed():

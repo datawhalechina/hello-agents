@@ -15,6 +15,7 @@ var http_npcs: HTTPRequest
 func _ready():
 	# 创建HTTP请求节点
 	http_chat = HTTPRequest.new()
+	http_chat.timeout = 120.0
 	http_status = HTTPRequest.new()
 	http_npcs = HTTPRequest.new()
 	
@@ -53,8 +54,15 @@ func send_chat(npc_name: String, message: String) -> void:
 		print("[ERROR] 发送对话请求失败: ", error)
 		chat_error.emit("网络请求失败")
 
-func _on_chat_request_completed(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+func cancel_chat() -> void:
+	http_chat.cancel_request()
+
+func _on_chat_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	"""处理对话响应"""
+	if result != HTTPRequest.RESULT_SUCCESS:
+		chat_error.emit("请求超时，请重试" if result == HTTPRequest.RESULT_TIMEOUT else "网络请求失败")
+		return
+
 	if response_code != 200:
 		print("[ERROR] 对话请求失败: HTTP ", response_code)
 		chat_error.emit("服务器错误: " + str(response_code))
@@ -70,13 +78,21 @@ func _on_chat_request_completed(_result: int, response_code: int, _headers: Pack
 	
 	var response = json.data
 	
-	if response.has("success") and response["success"]:
-		var npc_name = response["npc_name"]
-		var msg = response["message"]
-		print("[INFO] 收到NPC回复: ", npc_name, " -> ", msg)
-		chat_response_received.emit(npc_name, msg)
-	else:
+	if not response is Dictionary or not response.get("success") is bool:
+		chat_error.emit("对话响应格式错误")
+		return
+	if not response.success:
 		chat_error.emit("对话失败")
+		return
+
+	var npc_name = response.get("npc_name")
+	var msg = response.get("message")
+	if not npc_name is String or not msg is String:
+		chat_error.emit("对话响应格式错误")
+		return
+
+	print("[INFO] 收到NPC回复: ", npc_name, " -> ", msg)
+	chat_response_received.emit(npc_name, msg)
 
 # ==================== NPC状态API ====================
 func get_npc_status() -> void:
