@@ -119,6 +119,10 @@ func update_animation(direction: Vector2):
 			animated_sprite.play("idle")
 
 func _input(event: InputEvent):
+	# 对话期间由输入框处理回车，避免重复打开对话框并清空消息。
+	if is_interacting:
+		return
+
 	# 按E键与NPC交互
 	# 检查E键 (KEY_E = 69)
 	if event is InputEventKey:
