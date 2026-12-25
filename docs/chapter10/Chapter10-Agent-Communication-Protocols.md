@@ -2043,6 +2043,7 @@ if __name__ == "__main__":
 """Using Weather MCP Server in Agent"""
 
 import os
+import re
 from dotenv import load_dotenv
 from hello_agents import SimpleAgent, HelloAgentsLLM
 from hello_agents.tools import MCPTool
@@ -2050,15 +2051,35 @@ from hello_agents.tools import MCPTool
 load_dotenv()
 
 
+class WeatherAgent(SimpleAgent):
+    def _parse_tool_calls(self, text: str) -> list:
+        # In 0.2.2, supply {} for the two no-argument tools and keep the original tag for removal.
+        pattern = r"\[TOOL_CALL:(?:mcp|weather_server)_(list_supported_cities|get_server_info):?\]"
+        calls = []
+        start = 0
+        for match in re.finditer(pattern, text):
+            calls.extend(super()._parse_tool_calls(text[start:match.start()]))
+            calls.append({
+                "tool_name": f"mcp_{match.group(1)}",
+                "parameters": "{}",
+                "original": match.group(),
+            })
+            start = match.end()
+        calls.extend(super()._parse_tool_calls(text[start:]))
+        return calls
+
+
 def create_weather_assistant():
     """Create weather assistant"""
     llm = HelloAgentsLLM()
 
-    assistant = SimpleAgent(
+    assistant = WeatherAgent(
         name="Weather Assistant",
         llm=llm,
         system_prompt="""You are a weather assistant that can query city weather.
 Use the mcp_get_weather tool to query weather, supports Chinese city names.
+List supported cities with [TOOL_CALL:mcp_list_supported_cities:{}].
+Get server information with [TOOL_CALL:mcp_get_server_info:{}].
 """
     )
 
