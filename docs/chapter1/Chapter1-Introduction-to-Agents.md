@@ -279,7 +279,9 @@ def get_weather(city: str) -> str:
         # Parse returned JSON data
         data = response.json()
 
-        # Extract current weather conditions
+        # Some responses wrap the weather fields in a data object.
+        if 'current_condition' not in data and 'data' in data:
+            data = data['data']
         current_condition = data['current_condition'][0]
         weather_desc = current_condition['weatherDesc'][0]['value']
         temp_c = current_condition['temp_C']
@@ -290,7 +292,7 @@ def get_weather(city: str) -> str:
     except requests.exceptions.RequestException as e:
         # Handle network errors
         return f"Error: Network problem encountered when querying weather - {e}"
-    except (KeyError, IndexError) as e:
+    except (KeyError, IndexError, TypeError) as e:
         # Handle data parsing errors
         return f"Error: Failed to parse weather data, city name may be invalid - {e}"
 ```
