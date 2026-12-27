@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Dict, List, Union
 
 CHARS_PER_TOKEN = 4
@@ -19,11 +20,7 @@ def get_config_value(value: Any) -> str:
 def strip_thinking_tokens(text: str) -> str:
     """Remove ``<think>`` sections from model responses."""
 
-    while "<think>" in text and "</think>" in text:
-        start = text.find("<think>")
-        end = text.find("</think>") + len("</think>")
-        text = text[:start] + text[end:]
-    return text
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
 
 
 def deduplicate_and_format_sources(
