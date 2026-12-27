@@ -169,17 +169,17 @@ python 08_data_generation_llm_judge.py
 python 09_data_generation_win_rate.py
 ```
 
-展示如何使用Win Rate评估生成的AIME题目质量。
+脚本加载 AIME 2025 真题，用 3 道生成题各做一次对比。评委看到的 A/B 顺序随机，结果中的 `actual_winner` 表示胜者的实际来源。运行前请配置模型密钥，默认会调用评委模型 3 次。
 
-**预期输出**：
-```
-Win Rate: 45.00%
-Tie Rate: 10.00%
-Loss Rate: 45.00%
+例如，生成题和真题各胜一次，另有一次平局时，输出如下。
 
-质量评估:
-✅ 优秀 - 生成质量接近AIME真题水平
 ```
+Win Rate: 33.33%
+Tie Rate: 33.33%
+Loss Rate: 33.33%
+```
+
+三项比率均以实际对比次数为分母。这个小样本仅演示评估流程。
 
 ## 📊 学习路径
 
