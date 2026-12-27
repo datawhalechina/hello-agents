@@ -80,6 +80,12 @@ python 06_three_day_workflow.py
 - 长期项目追踪
 - 基于历史笔记的建议
 
+怎么确认助手读到了磁盘上的笔记？第一轮保存计划后，用相同的 `project_name` 新建一个助手，向它提问。比如，输入“今天做什么？”后，在 `self.llm.invoke(messages)` 前查看 `messages[0]["content"]`。此时对话历史为空，`[Evidence]` 段里应该能看到上次的计划。
+
+本章使用 `hello-agents==0.2.8`。`NoteTool.run()` 的 `list` 和 `search` 返回展示文本，搜索结果只显示正文的前 100 个字符。为了读到全文，`ProjectNotes` 复用了该版本的笔记索引和内部 Markdown 解析方法。
+
+示例先取最近创建的阻塞项和行动计划各一条，再按关键词查找其他笔记，默认最多取三条。问“今天做什么？”时，计划里可能一个相同的词都没有。这里设置 `min_relevance=0`，让 `ContextBuilder` 保留这些候选笔记。这个设置也适用于对话历史，两者仍受 token 预算限制。
+
 #### 05_terminal_tool_examples.py
 - TerminalTool 的典型使用场景
 - 探索式导航
