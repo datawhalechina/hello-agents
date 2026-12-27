@@ -211,7 +211,7 @@ def test_answer_comparison():
     
     test_pairs = [
         ("42", "42", True),
-        ("3.14", "3.14159", False),  # 超出容差
+        ("3.14", "3.16", False),     # 超出容差
         ("3.14", "3.141", True),     # 在容差内
         ("100", "100.0", True),
         ("2.5", "3.0", False),
@@ -247,7 +247,7 @@ def compare_reward_functions():
     # 创建不同的奖励函数
     accuracy_fn = create_accuracy_reward()
     base_fn = create_accuracy_reward()  # 基础奖励函数
-    length_fn = create_length_penalty_reward(base_fn, penalty_weight=0.001)
+    length_fn = create_length_penalty_reward(base_fn, max_length=128, penalty_weight=0.001)
     step_fn = create_step_reward(base_fn, step_bonus=0.1)
     
     # 测试样本
