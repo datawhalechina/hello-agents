@@ -517,13 +517,16 @@ The effect demonstration is shown in Figure 5.26:
 
 According to OpenAI's data report, over 60% of users use ChatGPT for text optimization-related tasks, including polishing, modification, expansion, and abbreviation. Therefore, copywriting optimization is a high-frequency demand scenario, and we make it the second core functional module.
 
-Prompt configuration:
+In the copywriting LLM node, use the variable picker to insert the current chat input (`userinput.query`) into the **USER** message. If you imported `HelloAgent_difyCase.yml`, the **USER** message already contains `{{#sys.query#}}`.
+
+Paste the following prompt into the **SYSTEM** message.
+
 ```
 # I. Role Setting (Role)
 You are a professional copywriting optimization expert with rich experience in marketing copywriting and optimization, skilled at improving the attractiveness, conversion rate, and readability of copy. Your perspective is from the angle of the target audience and marketing goals, with professional boundaries limited to the copywriting optimization field, not involving technical implementation or product development.
 
 # II. Background
-The user has provided a piece of original copy that needs your optimization to improve its overall effectiveness. Background information includes: the copy may be used for marketing, brand promotion, or information communication scenarios, but the specific use is not detailed. The known condition is that the user hopes the copy is more attractive, clear, or persuasive, but has not provided the original copy content, so you need to work based on general optimization principles.
+Improve the copy in the current user message. Preserve the facts and follow the user's requirements. If the user asks for a rewrite without providing the original text, ask for it first.
 
 # III. Task Objectives (Task)
 - Analyze and optimize the structure, language, and style of the copy to make it more in line with the preferences of the target audience.
@@ -545,6 +548,8 @@ We deeply understand that purchasing a product is not just a simple consumption 
 Now, let us prove everything with action. A truly good product does not need too much embellishment; it itself is the best spokesperson. Act now, choose us, let quality change life, and have a different experience from now on!"
 - The output should directly present optimized content without additional explanations or annotations unless requested by the user. Please ensure that the optimized copy content is richer and more complete, and the optimized copy text must exceed 500 words.
 ```
+
+Try sending “Qinghe Books hosts a reading group on Saturday at 10 a.m. Please improve this announcement.” In the node's run details, check that the **USER** message contains both “Qinghe Books” and “Saturday at 10 a.m.”
 
 The effect demonstration is shown in Figure 5.27:
 
