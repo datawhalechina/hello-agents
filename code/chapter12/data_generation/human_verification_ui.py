@@ -8,10 +8,9 @@ import json
 import os
 from typing import List, Dict, Any, Tuple
 from datetime import datetime
-import gradio as gr
 
 
-ProblemView = Tuple[str, str, str, str, str, str, int, int, int, int, str]
+ProblemView = Tuple[str, str, str, str, str, str, int, int, int, int, str, int]
 
 
 class HumanVerificationUI:
@@ -26,7 +25,6 @@ class HumanVerificationUI:
         """
         self.data_path = data_path
         self.problems = self._load_problems()
-        self.current_index = 0
         self.verifications = self._load_verifications()
         
     def _load_problems(self) -> List[Dict[str, Any]]:
@@ -54,12 +52,13 @@ class HumanVerificationUI:
         with open(verification_path, 'w', encoding='utf-8') as f:
             json.dump(self.verifications, f, ensure_ascii=False, indent=2)
     
-    def get_current_problem(self) -> ProblemView:
-        """获取当前题目信息"""
+    def get_current_problem(self, index: int = 0) -> ProblemView:
+        """返回题目、已有评分和本次显示的题号。"""
         if not self.problems:
-            return "无题目", "", "", "", "", "", 3, 3, 3, 3, "approved"
+            return "无题目", "", "", "", "", "", 3, 3, 3, 3, "approved", -1
 
-        problem = self.problems[self.current_index]
+        index = max(0, min(index, len(self.problems) - 1))
+        problem = self.problems[index]
         problem_id = problem.get("id", "unknown")
 
         # 获取已有的验证信息
@@ -67,7 +66,7 @@ class HumanVerificationUI:
         scores = verification.get("scores", {})
 
         return (
-            f"题目 {self.current_index + 1}/{len(self.problems)}",
+            f"题目 {index + 1}/{len(self.problems)}",
             problem.get("problem", ""),
             f"答案: {problem.get('answer', 'N/A')}",
             problem.get("solution", ""),
@@ -78,6 +77,7 @@ class HumanVerificationUI:
             scores.get("difficulty_match", 3),
             scores.get("completeness", 3),
             verification.get("status", "approved"),
+            index,
         )
     
     def verify_problem(
@@ -87,7 +87,8 @@ class HumanVerificationUI:
         difficulty_match: int,
         completeness: int,
         status: str,
-        comments: str
+        comments: str,
+        index: int,
     ) -> str:
         """
         验证当前题目
@@ -99,6 +100,7 @@ class HumanVerificationUI:
             completeness: 完整性评分 (1-5)
             status: 验证状态 (approved/rejected/needs_revision)
             comments: 评论
+            index: 提交评分时页面显示的题目下标
         
         Returns:
             验证结果消息
@@ -106,7 +108,10 @@ class HumanVerificationUI:
         if not self.problems:
             return "❌ 无题目可验证"
         
-        problem = self.problems[self.current_index]
+        if not isinstance(index, int) or not 0 <= index < len(self.problems):
+            return "❌ 请先加载有效题目"
+
+        problem = self.problems[index]
         problem_id = problem.get("id", "unknown")
         
         # 保存验证结果
@@ -128,17 +133,13 @@ class HumanVerificationUI:
         
         return f"✅ 题目 {problem_id} 验证完成！\n总分: {self.verifications[problem_id]['total_score']:.2f}/5.0"
     
-    def next_problem(self) -> ProblemView:
+    def next_problem(self, index: int) -> ProblemView:
         """下一个题目"""
-        if self.current_index < len(self.problems) - 1:
-            self.current_index += 1
-        return self.get_current_problem()
+        return self.get_current_problem(index + 1)
     
-    def prev_problem(self) -> ProblemView:
+    def prev_problem(self, index: int) -> ProblemView:
         """上一个题目"""
-        if self.current_index > 0:
-            self.current_index -= 1
-        return self.get_current_problem()
+        return self.get_current_problem(index - 1)
     
     def get_statistics(self) -> str:
         """获取验证统计信息"""
@@ -171,6 +172,8 @@ class HumanVerificationUI:
     
     def launch(self, share: bool = False):
         """启动Gradio界面"""
+        import gradio as gr
+
         with gr.Blocks(title="AIME题目人工验证") as demo:
             gr.Markdown("# 🎯 AIME题目人工验证系统")
             gr.Markdown(f"数据文件: `{self.data_path}`")
@@ -217,9 +220,12 @@ class HumanVerificationUI:
                 stats_text = gr.Textbox(label="验证统计", lines=10, interactive=False)
                 refresh_stats_btn = gr.Button("🔄 刷新统计")
             
+            # 题号随题面一起更新，提交时使用当前页面的值，避免其他标签页翻页导致串题。
+            problem_index = gr.Number(value=-1, precision=0, visible=False)
             problem_outputs = [
                 title, problem_text, answer_text, solution_text, metadata_text, comments_text,
                 correctness_slider, clarity_slider, difficulty_slider, completeness_slider, status_radio,
+                problem_index,
             ]
 
             # 加载初始题目
@@ -231,17 +237,22 @@ class HumanVerificationUI:
             # 绑定事件
             verify_btn.click(
                 fn=self.verify_problem,
-                inputs=[correctness_slider, clarity_slider, difficulty_slider, completeness_slider, status_radio, comments_text],
+                inputs=[
+                    correctness_slider, clarity_slider, difficulty_slider, completeness_slider,
+                    status_radio, comments_text, problem_index,
+                ],
                 outputs=verify_result
             )
             
             next_btn.click(
                 fn=self.next_problem,
+                inputs=problem_index,
                 outputs=problem_outputs
             )
             
             prev_btn.click(
                 fn=self.prev_problem,
+                inputs=problem_index,
                 outputs=problem_outputs
             )
             
