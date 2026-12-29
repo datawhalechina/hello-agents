@@ -5,7 +5,6 @@ description = "Fully local web research and summarization assistant powered by H
 authors = [
     { name = "Lance Martin" }
 ]
-readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
@@ -29,9 +28,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["src"]
-
-[tool.setuptools.package-dir]
-"" = "src"
 
 [tool.setuptools.package-data]
 "*" = ["py.typed"]
