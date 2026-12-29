@@ -8,6 +8,7 @@ import json
 import os
 import time
 import random
+from tempfile import TemporaryDirectory
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from tqdm import tqdm
@@ -264,15 +265,15 @@ Important Notes:
 
         if checkpoint_path and os.path.exists(checkpoint_path):
             print(f"\n📂 发现检查点文件，尝试恢复...")
-            try:
-                with open(checkpoint_path, 'r', encoding='utf-8') as f:
-                    problems = json.load(f)
-                start_index = len(problems)
-                print(f"   ✓ 已恢复 {start_index} 个题目，从第 {start_index + 1} 个继续")
-            except Exception as e:
-                print(f"   ⚠️ 恢复失败: {e}，从头开始")
-                problems = []
-                start_index = 0
+            with open(checkpoint_path, 'r', encoding='utf-8') as f:
+                problems = json.load(f)
+            if not isinstance(problems, list) or len(problems) > num_problems or any(
+                not isinstance(p, dict) or p.get("id") != f"gen_aime_{i}"
+                for i, p in enumerate(problems, 1)
+            ):
+                raise ValueError(f"检查点与当前任务不匹配，请检查文件: {checkpoint_path}")
+            start_index = len(problems)
+            print(f"   ✓ 已恢复 {start_index} 个题目")
 
         # 生成题目（使用tqdm显示进度）
         with tqdm(total=num_problems, initial=start_index, desc="生成AIME题目", unit="题") as pbar:
@@ -313,8 +314,12 @@ Important Notes:
                 # 保存检查点
                 if checkpoint_path:
                     try:
-                        with open(checkpoint_path, 'w', encoding='utf-8') as f:
-                            json.dump(problems, f, ensure_ascii=False, indent=2)
+                        # 写完再替换，避免中断时丢失上一次保存的进度。
+                        with TemporaryDirectory(dir=os.path.dirname(checkpoint_path) or ".") as tmp:
+                            pending = os.path.join(tmp, "checkpoint.json")
+                            with open(pending, 'w', encoding='utf-8') as f:
+                                json.dump(problems, f, ensure_ascii=False, indent=2)
+                            os.replace(pending, checkpoint_path)
                     except Exception as e:
                         tqdm.write(f"⚠️ 保存检查点失败: {e}")
 
@@ -344,19 +349,9 @@ Important Notes:
         # 创建输出目录
         os.makedirs(output_dir, exist_ok=True)
 
-        # 清理旧的检查点文件
-        for file in os.listdir(output_dir):
-            if file.startswith("checkpoint_") and file.endswith(".json"):
-                old_checkpoint = os.path.join(output_dir, file)
-                try:
-                    os.remove(old_checkpoint)
-                    print(f"🗑️  已删除旧检查点文件: {file}")
-                except Exception as e:
-                    print(f"⚠️ 删除旧检查点失败: {e}")
-
-        # 设置检查点路径
+        # 同一输出目录下，按目标题数恢复；只有最终数据和报告使用时间戳。
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        checkpoint_path = os.path.join(output_dir, f"checkpoint_{timestamp}.json")
+        checkpoint_path = os.path.join(output_dir, f"checkpoint_aime_{num_problems}.json")
 
         # 生成题目（带检查点）
         problems = self.generate_batch(num_problems, checkpoint_path=checkpoint_path)
