@@ -1,12 +1,8 @@
 """旅行规划API路由"""
 
 from fastapi import APIRouter, HTTPException
-from ...models.schemas import (
-    TripRequest,
-    TripPlanResponse,
-    ErrorResponse
-)
-from ...agents.trip_planner_agent import get_trip_planner_agent
+from ...models.schemas import TripRequest, TripPlanResponse
+from ...agents.trip_planner_agent import TripPlanningError, get_trip_planner_agent
 
 router = APIRouter(prefix="/trip", tags=["旅行规划"])
 
@@ -51,14 +47,16 @@ async def plan_trip(request: TripRequest):
             data=trip_plan
         )
 
+    except TripPlanningError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as e:
         print(f"❌ 生成旅行计划失败: {str(e)}")
         import traceback
         traceback.print_exc()
         raise HTTPException(
             status_code=500,
-            detail=f"生成旅行计划失败: {str(e)}"
-        )
+            detail="生成旅行计划失败，请稍后重试"
+        ) from e
 
 
 @router.get(
