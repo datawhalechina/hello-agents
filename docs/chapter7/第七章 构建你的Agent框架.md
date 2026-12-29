@@ -227,6 +227,8 @@ class MyLLM(HelloAgentsLLM):
 
 这段代码展示了“重写”的思想：我们拦截了 `provider="modelscope"` 的情况并进行了特殊处理，对于其他所有情况，则通过 `super().__init__(...)` 交还给父类，保留了原有框架的全部功能。
 
+> 调用 `MyLLM()` 时，父类会收到默认值 `provider="auto"`。本章使用的 `hello-agents==0.1.1` 支持这个值，但 1.0.1 会抛出 `ValueError: provider must be openai, anthropic or gemini`。如果遇到这个错误，请在运行示例的环境中执行 `python -m pip show hello-agents` 查看版本，再按第 7.1.3 节的说明安装本章使用的版本。
+
 （3）使用自定义的 `MyLLM` 类
 
 现在，我们可以在项目的业务逻辑中，像使用原生 `HelloAgentsLLM` 一样使用我们自己的 `MyLLM` 类。

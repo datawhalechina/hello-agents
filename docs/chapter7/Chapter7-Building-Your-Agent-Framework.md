@@ -227,6 +227,8 @@ class MyLLM(HelloAgentsLLM):
 
 This code demonstrates the idea of "overriding": we intercept the case of `provider="modelscope"` and handle it specially. For all other cases, we hand it back to the parent class through `super().__init__(...)`, preserving all the original framework functionality.
 
+> Calling `MyLLM()` passes the default `provider="auto"` to the parent class. This chapter uses `hello-agents==0.1.1`, which accepts that value. Version 1.0.1 raises `ValueError: provider must be openai, anthropic or gemini` instead. If you see this error, run `python -m pip show hello-agents` in the environment where you run the example and follow Section 7.1.3 to install the version used in this chapter.
+
 (3) Using the Custom `MyLLM` Class
 
 Now, we can use our own `MyLLM` class in the project's business logic just like using the native `HelloAgentsLLM`.
