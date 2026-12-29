@@ -1775,7 +1775,9 @@ A complete Agentic RL training pipeline includes the following stages: data prep
   <p>Figure 11.9 End-to-End Training Pipeline</p>
 </div>
 
-Let's implement this pipeline through a complete script:
+Run `python code/chapter11/06_complete_pipeline.py` from the repository root. The script reads [config.json](https://github.com/datawhalechina/hello-agents/blob/main/code/chapter11/config.json) from its own directory. The example uses up to 100 training samples and 20 evaluation samples. If you save the script below separately, place a copy of the config next to it.
+
+To try other settings, edit a separate copy and pass it with `--config my_config.json`. Relative paths, including model output directories, are relative to the working directory. The pipeline writes `training_results.json` there, so choose a different file for your config.
 
 ```python
 """
@@ -1783,9 +1785,13 @@ Complete Agentic RL Training Pipeline
 End-to-end example from data preparation to model deployment
 """
 
-from hello_agents.tools import RLTrainingTool
+import argparse
 import json
 from datetime import datetime
+from pathlib import Path
+
+from hello_agents.tools import RLTrainingTool
+
 
 class AgenticRLPipeline:
     """Agentic RL Training Pipeline"""
@@ -1797,13 +1803,17 @@ class AgenticRLPipeline:
         Args:
             config_path: Configuration file path
         """
-        self.rl_tool = RLTrainingTool()
+        self.results_path = Path.cwd() / "training_results.json"
+        if self.results_path.exists() and self.results_path.samefile(config_path):
+            raise ValueError("The config file and training_results.json must be different files.")
+
         self.config = self.load_config(config_path)
+        self.rl_tool = RLTrainingTool()
         self.results = {}
 
     def load_config(self, config_path):
         """Load configuration file"""
-        with open(config_path, 'r') as f:
+        with open(config_path, encoding="utf-8-sig") as f:
             return json.load(f)
 
     def log(self, message):
@@ -1955,11 +1965,10 @@ class AgenticRLPipeline:
         self.log("=" * 50)
 
         # Save training results
-        results_path = "training_results.json"
-        with open(results_path, 'w') as f:
+        with self.results_path.open("w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=2)
 
-        self.log(f"✓ Results saved to: {results_path}")
+        self.log(f"✓ Results saved to: {self.results_path}")
 
     def run(self):
         """Run complete pipeline"""
@@ -1992,41 +2001,15 @@ class AgenticRLPipeline:
 
 # Usage example
 if __name__ == "__main__":
-    # Create configuration file
-    config = {
-        "model": {
-            "base_model": "Qwen/Qwen3-0.6B"
-        },
-        "data": {
-            "max_samples": 1000  # Use 1000 samples
-        },
-        "sft": {
-            "output_dir": "./models/sft_model",
-            "num_epochs": 3,
-            "batch_size": 8,
-        },
-        "grpo": {
-            "output_dir": "./models/grpo_model",
-            "num_epochs": 3,
-            "batch_size": 4,
-        },
-        "eval": {
-            "max_samples": 200,
-            "sft_accuracy_threshold": 0.40  # SFT accuracy threshold
-        },
-        "monitoring": {
-            "use_wandb": False,  # Whether to use Wandb
-            "use_tensorboard": True,  # Whether to use TensorBoard
-            "wandb_project": "agentic-rl-pipeline"  # Wandb project name
-        }
-    }
-
-    # Save configuration
-    with open("config.json", 'w') as f:
-        json.dump(config, f, indent=2)
-
-    # Run training pipeline
-    pipeline = AgenticRLPipeline("config.json")
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=Path(__file__).resolve().with_name("config.json"),
+        help="Training config file (default: config.json next to the script)",
+    )
+    args = parser.parse_args()
+    pipeline = AgenticRLPipeline(args.config)
     pipeline.run()
 ```
 

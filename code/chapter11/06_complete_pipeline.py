@@ -8,15 +8,18 @@
 3. 支持详细日志输出
 """
 
-import sys
+import argparse
+import json
 import os
+import sys
+from datetime import datetime
+from pathlib import Path
 
 # 添加HelloAgents到路径
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "HelloAgents"))
 
 from hello_agents.tools import RLTrainingTool
-import json
-from datetime import datetime
+
 
 class AgenticRLPipeline:
     """Agentic RL训练流水线"""
@@ -28,13 +31,17 @@ class AgenticRLPipeline:
         Args:
             config_path: 配置文件路径
         """
-        self.rl_tool = RLTrainingTool()
+        self.results_path = Path.cwd() / "training_results.json"
+        if self.results_path.exists() and self.results_path.samefile(config_path):
+            raise ValueError("配置文件与 training_results.json 不能是同一文件")
+
         self.config = self.load_config(config_path)
+        self.rl_tool = RLTrainingTool()
         self.results = {}
         
     def load_config(self, config_path):
         """加载配置文件"""
-        with open(config_path, 'r') as f:
+        with open(config_path, encoding="utf-8-sig") as f:
             return json.load(f)
     
     def log(self, message):
@@ -186,11 +193,10 @@ class AgenticRLPipeline:
         self.log("=" * 50)
         
         # 保存训练结果
-        results_path = "training_results.json"
-        with open(results_path, 'w') as f:
+        with self.results_path.open("w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=2)
         
-        self.log(f"✓ 结果已保存到: {results_path}")
+        self.log(f"✓ 结果已保存到: {self.results_path}")
     
     def run(self):
         """运行完整流程"""
@@ -223,40 +229,14 @@ class AgenticRLPipeline:
 
 # 使用示例
 if __name__ == "__main__":
-    # 创建配置文件
-    config = {
-        "model": {
-            "base_model": "Qwen/Qwen3-0.6B"
-        },
-        "data": {
-            "max_samples": 100  # 使用100个样本快速测试
-        },
-        "sft": {
-            "output_dir": "./models/sft_model",
-            "num_epochs": 2,
-            "batch_size": 4,
-        },
-        "grpo": {
-            "output_dir": "./models/grpo_model",
-            "num_epochs": 2,
-            "batch_size": 2,
-        },
-        "eval": {
-            "max_samples": 20,
-            "sft_accuracy_threshold": 0.40
-        },
-        "monitoring": {
-            "use_wandb": False,  # 是否使用Wandb
-            "use_tensorboard": True,  # 是否使用TensorBoard
-            "wandb_project": "agentic-rl-pipeline"  # Wandb项目名
-        }
-    }
-    
-    # 保存配置
-    with open("config.json", 'w') as f:
-        json.dump(config, f, indent=2)
-    
-    # 运行训练流程
-    pipeline = AgenticRLPipeline("config.json")
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=Path(__file__).resolve().with_name("config.json"),
+        help="训练配置文件，默认使用脚本所在目录的 config.json",
+    )
+    args = parser.parse_args()
+    pipeline = AgenticRLPipeline(args.config)
     pipeline.run()
 
