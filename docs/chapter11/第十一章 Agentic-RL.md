@@ -1354,17 +1354,17 @@ answers = [
 rewards = [1.0, 1.0, 0.0, 0.8]  # 第4个答案因为冗长被惩罚
 
 # 计算组内平均奖励
-avg_reward = (1.0 + 1.0 + 0.0 + 0.8) / 4 = 0.7
+avg_reward = sum(rewards) / len(rewards)
+relative_rewards = [reward - avg_reward for reward in rewards]
 
-# 计算相对奖励
-relative_rewards = [
-    1.0 - 0.7 = 0.3,   # 正确且简洁,相对奖励为正
-    1.0 - 0.7 = 0.3,   # 正确且简洁,相对奖励为正
-    0.0 - 0.7 = -0.7,  # 错误,相对奖励为负
-    0.8 - 0.7 = 0.1    # 正确但冗长,相对奖励较小
-]
+for reward, relative in zip(rewards, relative_rewards):
+    print(f"{reward:.1f} - {avg_reward:.1f} = {relative:.1f}")
+# 1.0 - 0.7 = 0.3
+# 1.0 - 0.7 = 0.3
+# 0.0 - 0.7 = -0.7
+# 0.8 - 0.7 = 0.1
 
-# 策略更新:增加前两个答案的概率,减少第三个答案的概率
+# 第四个答案的奖励也高于平均值，但高出的幅度比前两个答案小。
 ```
 
 可以看到，相对奖励机制鼓励模型生成"比平均水平更好"的答案，而不是简单地追求高奖励。这样可以减少奖励方差，提高训练稳定性。
