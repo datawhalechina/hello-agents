@@ -1358,17 +1358,17 @@ answers = [
 rewards = [1.0, 1.0, 0.0, 0.8]  # 4th answer penalized for verbosity
 
 # Calculate group average reward
-avg_reward = (1.0 + 1.0 + 0.0 + 0.8) / 4 = 0.7
+avg_reward = sum(rewards) / len(rewards)
+relative_rewards = [reward - avg_reward for reward in rewards]
 
-# Calculate relative rewards
-relative_rewards = [
-    1.0 - 0.7 = 0.3,   # Correct and concise, positive relative reward
-    1.0 - 0.7 = 0.3,   # Correct and concise, positive relative reward
-    0.0 - 0.7 = -0.7,  # Incorrect, negative relative reward
-    0.8 - 0.7 = 0.1    # Correct but verbose, smaller relative reward
-]
+for reward, relative in zip(rewards, relative_rewards):
+    print(f"{reward:.1f} - {avg_reward:.1f} = {relative:.1f}")
+# 1.0 - 0.7 = 0.3
+# 1.0 - 0.7 = 0.3
+# 0.0 - 0.7 = -0.7
+# 0.8 - 0.7 = 0.1
 
-# Policy update: increase probability of first two answers, decrease probability of third answer
+# The fourth answer also scores above average, but by less than the first two.
 ```
 
 As can be seen, the relative reward mechanism encourages the model to generate answers "better than average" rather than simply pursuing high rewards. This can reduce reward variance and improve training stability.
