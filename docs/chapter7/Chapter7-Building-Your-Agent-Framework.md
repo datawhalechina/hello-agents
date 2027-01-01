@@ -612,17 +612,19 @@ The content of this section will perform framework refactoring based on the thre
 
 ### 7.4.1 SimpleAgent
 
-SimpleAgent is the most basic Agent implementation, demonstrating how to build a complete conversational agent on the framework foundation. We will extend the existing `SimpleAgent` class and override its core methods to build a more extensible version. First, create a `my_simple_agent.py` file in your project directory:
+Create `my_simple_agent.py` in your project directory and define `MySimpleAgent` as a direct subclass of `Agent`, the abstract base class from §7.3. Calling `super().__init__` initializes the name, LLM, system prompt, configuration, and message history. The base class provides `add_message` and `get_history`. In `MySimpleAgent`, we implement the abstract `run` method to decide when to read the history and when to record a turn. We also add methods for streaming responses and calling tools. The following snippets all belong to the same class. You can follow along in the [complete example](https://github.com/datawhalechina/hello-agents/blob/main/code/chapter7/my_simple_agent.py).
+
+For ordinary conversation, omit `tool_registry` when creating the agent. When you need tools, register them with a `ToolRegistry` and pass the registry to the agent. See §7.5.1 for the `Tool` and `ToolRegistry` interfaces and the [HelloAgents source code](https://github.com/jjyaoao/helloagents) for the framework components imported here.
 
 ```python
 # my_simple_agent.py
 from typing import Optional, Iterator
-from hello_agents import SimpleAgent, HelloAgentsLLM, Config, Message
+from hello_agents.core.agent import Agent
+from hello_agents import HelloAgentsLLM, Config, Message, ToolRegistry
 
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     """
-    Rewritten simple conversation Agent
-    Demonstrates how to build a custom Agent by extending SimpleAgent
+    A conversational agent built directly on the Agent base class.
     """
 
     def __init__(
@@ -646,7 +648,7 @@ Next, we need to override the `run` method. SimpleAgent supports optional tool c
 # Continue adding in my_simple_agent.py
 import re
 
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     # ... previous __init__ method
 
     def run(self, input_text: str, max_tool_iterations: int = 3, **kwargs) -> str:
@@ -709,7 +711,7 @@ Now we implement the core logic of tool calling:
 
 ```python
 # Continue adding in my_simple_agent.py
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     # ... previous methods
 
     def _run_with_tools(self, messages: list, input_text: str, max_tool_iterations: int, **kwargs) -> str:
@@ -832,7 +834,7 @@ We can also add streaming response functionality and convenience methods to the 
 
 ```python
 # Continue adding in my_simple_agent.py
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     # ... previous methods
 
     def stream_run(self, input_text: str, **kwargs) -> Iterator[str]:
