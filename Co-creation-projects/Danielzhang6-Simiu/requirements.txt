@@ -1,0 +1,22 @@
+# 核心依赖：与第十六章教程对应，限制在 0.2.x，避免升级到接口不同的 1.x。
+hello-agents[all]>=0.2.7,<0.3.0
+
+# Jupyter 开发环境
+jupyterlab>=4.0.0,<5.0.0
+notebook>=7.0.0,<8.0.0
+ipykernel>=6.25.0,<8.0.0
+
+# 环境变量管理
+python-dotenv>=1.0.0,<2.0.0
+
+
+requests
+# 可视化（当前不需要；实际使用时再取消注释）
+# matplotlib>=3.7.0
+# plotly>=5.14.0
+
+# Web 框架（当前不需要；实际使用时再取消注释）
+# fastapi>=0.109.0
+# uvicorn>=0.27.0
+
+# ast、pathlib、json 属于 Python 标准库，不需要通过 pip 安装。
