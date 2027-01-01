@@ -612,14 +612,17 @@ class Agent(ABC):
 
 ### 7.4.1 SimpleAgent
 
-SimpleAgent是最基础的Agent实现，它展示了如何在框架基础上构建一个完整的对话智能体。我们将通过继承框架中已有的`SimpleAgent`类并重写其核心方法，来实现一个可扩展的版本。首先，在你的项目目录中创建一个`my_simple_agent.py`文件：
+在项目目录中创建 `my_simple_agent.py`，让 `MySimpleAgent` 直接继承 §7.3 中的抽象基类 `Agent`。`super().__init__` 初始化名称、LLM、系统提示词、配置和消息历史。基类提供 `add_message` 和 `get_history` 等历史管理方法；我们负责实现抽象方法 `run`，决定何时读取历史、何时记录一轮对话，并添加流式响应和工具调用方法。下面各段代码中的方法都属于同一个类，可以对照[完整示例](https://github.com/datawhalechina/hello-agents/blob/main/code/chapter7/my_simple_agent.py)阅读。
+
+普通对话无需注册工具，创建智能体时省略 `tool_registry` 即可。需要工具时，再用 `ToolRegistry` 注册工具并将其传给智能体。`Tool` 和 `ToolRegistry` 的接口见 §7.5.1「工具基类与注册机制设计」，示例中导入的框架组件可在 [HelloAgents 源码](https://github.com/jjyaoao/helloagents)中查看。
 
 ```python
 # my_simple_agent.py
 from typing import Optional, Iterator
-from hello_agents import SimpleAgent, HelloAgentsLLM, Config, Message,ToolRegistry
+from hello_agents.core.agent import Agent
+from hello_agents import HelloAgentsLLM, Config, Message, ToolRegistry
 
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     """
     重写的简单对话Agent
     展示如何基于框架基类构建自定义Agent
@@ -646,7 +649,7 @@ class MySimpleAgent(SimpleAgent):
 # 继续在 my_simple_agent.py 中添加
 import re
 
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     # ... 前面的 __init__ 方法
 
     def run(self, input_text: str, max_tool_iterations: int = 3, **kwargs) -> str:
@@ -709,7 +712,7 @@ class MySimpleAgent(SimpleAgent):
 
 ```python
 # 继续在 my_simple_agent.py 中添加
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     # ... 前面的方法
 
     def _run_with_tools(self, messages: list, input_text: str, max_tool_iterations: int, **kwargs) -> str:
@@ -832,7 +835,7 @@ class MySimpleAgent(SimpleAgent):
 
 ```python
 # 继续在 my_simple_agent.py 中添加
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     # ... 前面的方法
 
     def stream_run(self, input_text: str, **kwargs) -> Iterator[str]:

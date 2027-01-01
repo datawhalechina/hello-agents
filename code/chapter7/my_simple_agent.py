@@ -1,9 +1,10 @@
 # my_simple_agent.py
 from typing import Optional, Iterator
-from hello_agents import SimpleAgent, HelloAgentsLLM, Config, Message
+from hello_agents.core.agent import Agent
+from hello_agents import HelloAgentsLLM, Config, Message
 import re
 
-class MySimpleAgent(SimpleAgent):
+class MySimpleAgent(Agent):
     """
     重写的简单对话Agent
     展示如何基于框架基类构建自定义Agent

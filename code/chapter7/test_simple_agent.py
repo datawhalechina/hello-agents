@@ -1,8 +1,11 @@
 # test_simple_agent.py
 from dotenv import load_dotenv
 from hello_agents import HelloAgentsLLM, ToolRegistry
+from hello_agents.core.agent import Agent
 from hello_agents.tools import CalculatorTool
 from my_simple_agent import MySimpleAgent
+
+assert MySimpleAgent.__bases__ == (Agent,)
 
 # 加载环境变量
 load_dotenv()
