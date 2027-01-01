@@ -3,7 +3,7 @@
 > 基于 `hello_agents` 框架的多智能体协作系统，自动搜索、筛选并生成完整菜谱
 
 [![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://python.org)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](../../LICENSE.txt)
 
 ---
 
@@ -243,7 +243,7 @@ def write_content_to_file(content, format="md"):
 
 ## 📄 许可证
 
-本项目采用 [MIT License](LICENSE) 开源协议，可自由使用、修改和分发。
+本项目采用 [MIT License](../../LICENSE.txt) 开源协议，可自由使用、修改和分发。
 
 ---
 
